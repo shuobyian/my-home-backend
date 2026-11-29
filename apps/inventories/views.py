@@ -1,15 +1,15 @@
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common.permissions import IsVerifiedMember
 from apps.inventories import services
 from apps.inventories.serializers import InventoryItemSerializer, InventoryUpdateSerializer
 
 
 class InventoryView(APIView):
-    """로그인한 회원 본인의 보유 재료."""
+    """닉네임 인증을 받은 회원 본인의 보유 재료."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsVerifiedMember]
 
     def get(self, request):
         return Response(InventoryItemSerializer(services.list_inventory(request.user), many=True).data)

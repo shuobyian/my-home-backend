@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import AuthToken, User
 from apps.results.sync import sync_all_results
+from tests.factories import PHOTO
 
 pytestmark = pytest.mark.django_db
 
@@ -19,7 +20,7 @@ def make_member(username="회원1", *, is_staff=False, password=PASSWORD):
 
 
 def signup(username="회원1", password=PASSWORD, nickname=NICKNAME):
-    body = {"username": username, "password": password, "nickname": nickname}
+    body = {"username": username, "password": password, "nickname": nickname, "photo": PHOTO}
     return APIClient().post("/auth/signup", body, format="json")
 
 
@@ -47,7 +48,15 @@ def test_signup_logs_in_and_stores_only_hashes():
     body = response.json()
 
     assert response.status_code == 201
-    assert body["user"] == {"id": body["user"]["id"], "username": "회원1", "nickname": NICKNAME, "isAdmin": False}
+    assert body["user"] == {
+        "id": body["user"]["id"],
+        "username": "회원1",
+        "nickname": NICKNAME,
+        "isAdmin": False,
+        # 사진을 함께 올려 관리자 심사를 기다린다 (tests/test_verification_api.py)
+        "verification": "PENDING",
+        "rejectReason": "",
+    }
     expires_at = datetime.fromisoformat(body["expiresAt"])
     assert abs(expires_at - (timezone.now() + timedelta(days=7))) < timedelta(minutes=1)
     assert bearer(body["token"]).get("/auth/me").json() == body["user"]
@@ -116,7 +125,8 @@ def test_signup_rejects_invalid_nickname(nickname):
 
 
 def test_signup_requires_nickname():
-    response = APIClient().post("/auth/signup", {"username": "회원1", "password": PASSWORD}, format="json")
+    body = {"username": "회원1", "password": PASSWORD, "photo": PHOTO}
+    response = APIClient().post("/auth/signup", body, format="json")
 
     assert response.status_code == 400
     assert response.json()["message"] == "nickname: 이 필드는 필수 항목입니다."
@@ -262,10 +272,17 @@ def test_reading_me_is_not_throttled():
 def test_update_nickname_trims_and_returns_member():
     member = make_member()
 
-    response = bearer(login_token()).patch("/auth/me", {"nickname": "  새 닉네임 "}, format="json")
+    response = bearer(login_token()).patch("/auth/me", {"nickname": "  새 닉네임 ", "photo": PHOTO}, format="json")
 
     assert response.status_code == 200
-    assert response.json() == {"id": member.id, "username": "회원1", "nickname": "새 닉네임", "isAdmin": False}
+    assert response.json() == {
+        "id": member.id,
+        "username": "회원1",
+        "nickname": "새 닉네임",
+        "isAdmin": False,
+        "verification": "PENDING",
+        "rejectReason": "",
+    }
     assert User.objects.get().nickname == "새 닉네임"
 
 
@@ -283,7 +300,8 @@ def test_update_nickname_rejects_invalid_nickname(nickname):
 def test_update_profile_cannot_change_username():
     make_member()
 
-    response = bearer(login_token()).patch("/auth/me", {"username": "회원2", "nickname": "새 닉네임"}, format="json")
+    body = {"username": "회원2", "nickname": "새 닉네임", "photo": PHOTO}
+    response = bearer(login_token()).patch("/auth/me", body, format="json")
 
     assert response.status_code == 200
     assert User.objects.get().username == "회원1"

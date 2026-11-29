@@ -11,6 +11,8 @@ class Action(models.TextChoices):
     LOGIN_FAILED = "LOGIN_FAILED", "로그인 실패"
     LOGOUT = "LOGOUT", "로그아웃"
     PROFILE_UPDATE = "PROFILE_UPDATE", "닉네임 변경"
+    NICKNAME_PHOTO = "NICKNAME_PHOTO", "인증 사진 제출"
+    NICKNAME_REVIEW = "NICKNAME_REVIEW", "닉네임 인증 처리"
     PASSWORD_CHANGE = "PASSWORD_CHANGE", "비밀번호 변경"
     WITHDRAW = "WITHDRAW", "회원 탈퇴"
     REPORT_CREATE = "REPORT_CREATE", "제보 작성"

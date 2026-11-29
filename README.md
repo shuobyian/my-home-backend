@@ -13,8 +13,8 @@
 
 ```
 config/                 Django 설정, URL
-apps/common/            공통 (Nest 호환 에러 형식, 쿼리 파싱, 숫자 형식, 관리자 권한, 시퀀스 보정 마이그레이션)
-apps/accounts/          회원(user), 로그인 토큰 — /auth
+apps/common/            공통 (Nest 호환 에러 형식, 쿼리 파싱, 숫자 형식, 관리자·인증 회원 권한, 시퀀스 보정 마이그레이션)
+apps/accounts/          회원(user), 닉네임 인증 사진(nickname_photo), 로그인 토큰 — /auth
 apps/products/          물품(product), 재료(material) — /product
   recipes.py            레시피 읽기 (전체 레시피와 물품 id를 쿼리 2번으로 계산기 입력 형태로 읽는다)
 apps/markets/           시세(market) — /market
@@ -191,7 +191,19 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 - 회원가입할 때 게임 닉네임(`nickname`, 20자 이하, 앞뒤 공백 제거)을 꼭 받는다. 다른 회원과 같아도 된다.
   `createsuperuser`로 만든 관리자의 닉네임은 `관리자`다. 닉네임 추가 전에 있던 회원은 마이그레이션이 채운다
   (관리자 `관리자`, 일반 회원은 아이디 앞 20자).
-- 회원은 기초 재료(시세가 있는 최하위 재료)를 몇 개 가졌는지 저장할 수 있다(`/inventory`). 본인 것만 읽고 쓴다.
+- 회원 기능(`/inventory`·`/report`)은 **닉네임 인증**을 받은 회원만 쓴다. 인증 전이면 비로그인처럼 조회·계산만 쓰고,
+  회원 기능 API는 403이다(로그인하지 않았으면 401). 내 정보·비밀번호·탈퇴는 인증 전에도 쓴다.
+  - 가입할 때 인게임 닉네임이 보이는 사진(`photo`)을 꼭 함께 낸다. `data:image/jpeg|png;base64,...` 형식,
+    2MB까지이고 앞 바이트(JPEG·PNG 시그니처)로 형식을 확인한다. 가입하면 인증 대기(`PENDING`)다.
+  - 관리자가 사진을 보고 승인(`APPROVED`)하거나 사유와 함께 반려(`REJECTED`)한다. 반려되면 `PATCH /auth/me`로
+    사진을 다시 내서 다시 대기 상태가 된다. 관리자가 아닌 회원이 닉네임을 바꾸려면 새 사진도 함께 내야 하고,
+    다시 심사를 받을 때까지 회원 기능이 막힌다.
+  - 승인·반려할 때 관리자는 화면에서 본 닉네임을 함께 보낸다. 그사이 회원이 닉네임을 바꿨으면 400이다.
+  - 사진은 Render 디스크가 재시작 때 비워져서 DB(`accounts_nicknamephoto`, `bytea`)에 둔다. 심사가 끝나면 지우므로
+    대기 중인 사진만 남는다. 대기 사진이 쌓여 Neon 무료 용량(0.5GB)이 모자라면 객체 저장소로 옮긴다.
+  - 관리자(`is_staff`)는 인증 없이 쓴다. 기능을 추가하기 전에 가입한 일반 회원은 미제출(`NONE`)로 시작해서,
+    보유 재료·제보는 남지만 `/profile`에서 사진을 올리고 승인받을 때까지 쓰지 못한다.
+- 인증 회원은 기초 재료(시세가 있는 최하위 재료)를 몇 개 가졌는지 저장할 수 있다(`/inventory`). 본인 것만 읽고 쓴다.
   시세를 id로 가리켜서 시세 이름을 바꾸면 따라가고, 시세나 회원이 지워지면 함께 지워진다.
   프론트는 결과·장바구니 합산·시세 조작 모드 결과에서 필요 개수에서 보유 개수를 뺀 부족 개수를 함께 보여 준다.
 - 시세마다 얻는 곳 분류(`group`: 작물·광물·별빛 재료 등, `apps/markets/models.py`의 `MarketGroup`)가 있다.
@@ -211,7 +223,7 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 
 ### 제보 게시판 (`/report`)
 
-- 버그(`BUG`)나 잘못된 수치·정보(`DATA`)를 제보한다. 로그인한 회원만 쓰고 본다.
+- 버그(`BUG`)나 잘못된 수치·정보(`DATA`)를 제보한다. 닉네임 인증을 받은 회원만 쓰고 본다.
   관리자는 모든 제보를, 회원은 자기가 쓴 제보만 목록·상세로 본다(남의 제보 상세는 404).
 - 제보에는 바꿀 값(`changes`)을 20줄까지 담는다. 한 줄은 `{target, targetId, field, value}`로
   "어느 데이터(대상·id)의 어느 값(필드)이 무엇(value)이어야 하는지"를 적는다. 예: 90레벨 경험치는 10,000,000
@@ -234,7 +246,8 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 
 ### 활동 로그 (`/log`, 관리자)
 
-- 회원가입·로그인·로그인 실패·로그아웃·닉네임 변경·비밀번호 변경·탈퇴와 제보 작성·수정·삭제·처리를 남긴다
+- 회원가입·로그인·로그인 실패·로그아웃·닉네임 변경·인증 사진 제출·닉네임 인증 처리·비밀번호 변경·탈퇴와
+  제보 작성·수정·삭제·처리를 남긴다
   (`apps/logs/models.py`의 `Action`). 비밀번호와 토큰은 남기지 않는다.
 - 로그마다 그때의 아이디(로그인 실패는 입력한 아이디), IP, User-Agent, 제보 id와 상세(`detail`)를 적는다.
   IP는 쓰로틀과 같은 기준(`X-Forwarded-For` 전체 값, 없으면 접속 주소)이라 위조할 수 있어 참고용이다.
@@ -245,15 +258,18 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/` | 헬스 체크 (`Hello World!`) |
-| POST | `/auth/signup` | `{username, password, nickname}` 회원가입 후 로그인 `{token, expiresAt, user}` (201) |
-| POST | `/auth/login` | `{username, password}` 로그인 `{token, expiresAt, user: {id, username, nickname, isAdmin}}` |
+| POST | `/auth/signup` | `{username, password, nickname, photo}` 회원가입(인증 대기) 후 로그인 `{token, expiresAt, user}` (201) |
+| POST | `/auth/login` | `{username, password}` 로그인 `{token, expiresAt, user: {id, username, nickname, isAdmin, verification, rejectReason}}` |
 | POST | `/auth/logout` | 이 기기의 토큰 삭제 (204, 토큰이 없어도 204) |
-| GET | `/auth/me` | 내 정보 `{id, username, nickname, isAdmin}` (로그인) |
-| PATCH | `/auth/me` | `{nickname}` 닉네임 변경, 바뀐 내 정보 (아이디는 바꿀 수 없음, 로그인) |
+| GET | `/auth/me` | 내 정보 `{id, username, nickname, isAdmin, verification, rejectReason}` (로그인) |
+| PATCH | `/auth/me` | `{nickname?, photo?}` 닉네임 변경·인증 사진 제출(인증 대기로 바뀜), 바뀐 내 정보. 닉네임을 바꾸면 사진도 필요(관리자 제외). 아이디는 바꿀 수 없음 (로그인) |
 | PUT | `/auth/password` | `{currentPassword, newPassword}` 비밀번호 변경, 새 `{token, expiresAt, user}` (로그인) |
 | DELETE | `/auth/me` | `{password}` 회원 탈퇴 (204, 로그인) |
-| GET | `/inventory` | 내 보유 재료 `[{marketId, name, count}]` (시세 id 순, 개수가 0인 재료는 없음) (로그인) |
-| PUT | `/inventory` | `[{marketId, count}]` 보낸 시세의 보유 개수만 저장(0이면 삭제), 저장 뒤 전체 보유 재료. 없는 시세·중복 시세는 400 (로그인) |
+| GET | `/auth/users?page&size&verification` | 회원(관리자 제외) 목록(최근 가입 순) `{totalElements, content: [{id, username, nickname, verification, rejectReason, photoUploadedAt}]}` (관리자) |
+| GET | `/auth/users/<id>/photo` | 심사할 인증 사진 `{photo: data URL}`, 없으면 404 (관리자) |
+| PATCH | `/auth/users/<id>` | `{verification: APPROVED\|REJECTED, nickname, rejectReason?}` 승인·반려, 사진 삭제 (관리자) |
+| GET | `/inventory` | 내 보유 재료 `[{marketId, name, count}]` (시세 id 순, 개수가 0인 재료는 없음) (인증 회원) |
+| PUT | `/inventory` | `[{marketId, count}]` 보낸 시세의 보유 개수만 저장(0이면 삭제), 저장 뒤 전체 보유 재료. 없는 시세·중복 시세는 400 (인증 회원) |
 | GET | `/product?page&size&name` | 물품 목록 (재료 포함) `{totalElements, content}` |
 | POST | `/product` | 물품 추가 (재료 포함), 결과도 생성 (관리자) |
 | POST | `/product/all` | `{products: [...]}` 일괄 추가 (이미 있는 물품은 건너뜀), 새 물품 전부의 결과도 생성 (관리자) |
@@ -268,9 +284,9 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 | GET | `/catalog/check` | 데이터 점검 `{summary, products, markets, problems}` (저장 안 함) (관리자) |
 | GET | `/experience` | 레벨별 경험치 |
 | GET | `/experience/walnut?presentLevel&presentExperience&objectiveLevel&productionPercent` | 호두나무 수확 횟수와 식물앰플 비용 |
-| GET | `/report?page&size&status&kind` | 제보 목록(최근 것부터, 로그인, 관리자는 전체·회원은 자기 제보만) `{totalElements, content: [{id, kind, title, content, status, answer, author: {id, nickname} \| null, changes: [{target, targetId, label, field, before, after}], createdAt, updatedAt}]}` |
-| POST | `/report` | `{kind, title, content?, changes?: [{target, targetId, field, value}]}` 제보 작성 (201, 로그인) |
-| GET | `/report/<id>` | 제보 상세 (로그인, 없거나 남의 제보면 404, 관리자는 모두) |
+| GET | `/report?page&size&status&kind` | 제보 목록(최근 것부터, 인증 회원, 관리자는 전체·회원은 자기 제보만) `{totalElements, content: [{id, kind, title, content, status, answer, author: {id, nickname} \| null, changes: [{target, targetId, label, field, before, after}], createdAt, updatedAt}]}` |
+| POST | `/report` | `{kind, title, content?, changes?: [{target, targetId, field, value}]}` 제보 작성 (201, 인증 회원) |
+| GET | `/report/<id>` | 제보 상세 (인증 회원, 없거나 남의 제보면 404, 관리자는 모두) |
 | PUT | `/report/<id>` | 작성과 같은 본문으로 고치기, 바꿀 값은 통째로 교체 (쓴 사람·접수 상태만, 아니면 403) |
 | PATCH | `/report/<id>` | `{status?, answer?}` 제보 처리 (관리자) |
 | DELETE | `/report/<id>` | 삭제 (204, 쓴 사람은 접수 상태일 때만, 관리자는 언제든) |

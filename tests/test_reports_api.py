@@ -12,7 +12,9 @@ pytestmark = pytest.mark.django_db
 
 
 def member_client(username="회원1", *, is_staff=False):
-    user = User.objects.create_user(username=username, password="correct-horse-42", nickname="늘흰", is_staff=is_staff)
+    user = User.objects.create_user(
+        username=username, password="correct-horse-42", nickname="늘흰", is_staff=is_staff, verification="APPROVED"
+    )
     client = APIClient()
     client.force_authenticate(user=user)
     return client

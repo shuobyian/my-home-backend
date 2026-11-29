@@ -1,20 +1,25 @@
 from rest_framework import status
-from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import services
+from apps.accounts.models import NicknamePhoto, Verification
 from apps.accounts.serializers import (
     LoginSerializer,
+    MemberSerializer,
     PasswordChangeSerializer,
     ProfileSerializer,
+    ReviewSerializer,
     SessionSerializer,
     SignupSerializer,
     UserSerializer,
     WithdrawSerializer,
+    photo_data_url,
 )
 from apps.accounts.tokens import issue_token
+from apps.common.params import paginate, query_choice, query_page
 from apps.logs.models import Action
 from apps.logs.services import record
 
@@ -69,12 +74,16 @@ class MeView(APIView):
         return Response(UserSerializer(request.user).data)
 
     def patch(self, request):
-        serializer = ProfileSerializer(request.user, data=request.data, partial=True)
+        user = request.user
+        serializer = ProfileSerializer(user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        before = request.user.nickname
-        serializer.save()
-        record(request, Action.PROFILE_UPDATE, detail={"before": before, "after": request.user.nickname})
-        return Response(UserSerializer(request.user).data)
+        before = user.nickname
+        services.update_profile(user, **serializer.validated_data)
+        if user.nickname != before:
+            record(request, Action.PROFILE_UPDATE, detail={"before": before, "after": user.nickname})
+        if "photo" in serializer.validated_data:
+            record(request, Action.NICKNAME_PHOTO, detail={"nickname": user.nickname})
+        return Response(UserSerializer(user).data)
 
     def delete(self, request):
         serializer = WithdrawSerializer(data=request.data, context={"user": request.user})
@@ -96,3 +105,60 @@ class PasswordView(APIView):
         session = services.change_password(request.user, serializer.validated_data["new_password"])
         record(request, Action.PASSWORD_CHANGE)
         return Response(SessionSerializer(session).data)
+
+
+class MemberListView(APIView):
+    """회원(관리자 제외)과 닉네임 인증 상태 목록. 관리자만 본다."""
+
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        page, size = query_page(request)
+        members = services.list_members(query_choice(request, "verification", Verification))
+        items, total = paginate(members, page, size)
+        return Response({"totalElements": total, "content": MemberSerializer(items, many=True).data})
+
+
+def get_member(pk):
+    member = services.list_members().filter(pk=pk).first()
+    if member is None:
+        raise NotFound("존재하지 않는 회원입니다.")
+    return member
+
+
+class MemberDetailView(APIView):
+    """관리자가 닉네임 인증을 승인·반려한다."""
+
+    permission_classes = [IsAdminUser]
+
+    def patch(self, request, pk):
+        member = get_member(pk)
+        serializer = ReviewSerializer(data=request.data, context={"member": member})
+        serializer.is_valid(raise_exception=True)
+        verification = serializer.validated_data["verification"]
+        reject_reason = serializer.validated_data.get("reject_reason", "")
+        services.review(member, verification, reject_reason)
+        record(
+            request,
+            Action.NICKNAME_REVIEW,
+            detail={
+                "userId": member.id,
+                "username": member.username,
+                "nickname": member.nickname,
+                "verification": member.verification,
+                "rejectReason": member.reject_reason,
+            },
+        )
+        return Response(MemberSerializer(member).data)
+
+
+class MemberPhotoView(APIView):
+    """심사할 인증 사진 {photo: data URL}. 사진이 없으면(심사가 끝났거나 올리지 않음) 404."""
+
+    permission_classes = [IsAdminUser]
+
+    def get(self, request, pk):
+        photo = NicknamePhoto.objects.filter(user__is_staff=False, pk=pk).first()
+        if photo is None:
+            raise NotFound("심사할 인증 사진이 없습니다.")
+        return Response({"photo": photo_data_url(photo)})
