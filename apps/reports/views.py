@@ -1,19 +1,19 @@
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.params import paginate, query_choice, query_page
+from apps.common.permissions import IsVerifiedMember
 from apps.reports import services
 from apps.reports.models import ReportKind, ReportStatus
 from apps.reports.serializers import ReportAnswerSerializer, ReportInputSerializer, ReportSerializer
 
 
 class ReportListView(APIView):
-    """로그인한 회원만 쓰고 본다. 목록(최근 것부터)은 관리자에게는 전체, 회원에게는 자기 제보만 보인다."""
+    """닉네임 인증을 받은 회원만 쓰고 본다. 목록(최근 것부터)은 관리자에게는 전체, 회원에게는 자기 제보만 보인다."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsVerifiedMember]
 
     def get(self, request):
         page, size = query_page(request)
@@ -35,7 +35,7 @@ class ReportListView(APIView):
 class ReportDetailView(APIView):
     """GET은 쓴 사람과 관리자, PUT(고치기)은 쓴 사람, PATCH(처리)는 관리자, DELETE는 둘 다 할 수 있다."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsVerifiedMember]
 
     def get(self, request, pk):
         return Response(ReportSerializer(services.get_report(pk, user=request.user)).data)

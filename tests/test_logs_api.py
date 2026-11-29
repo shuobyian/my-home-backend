@@ -3,6 +3,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.logs.models import Action, ActivityLog
+from tests.factories import PHOTO
 
 pytestmark = pytest.mark.django_db
 
@@ -30,14 +31,14 @@ def actions():
 
 def test_account_activity_is_logged():
     signup = APIClient().post(
-        "/auth/signup", {"username": "회원1", "password": PASSWORD, "nickname": "늘흰"}, format="json"
+        "/auth/signup", {"username": "회원1", "password": PASSWORD, "nickname": "늘흰", "photo": PHOTO}, format="json"
     )
     assert signup.status_code == 201
     login("회원1", "wrong-password")
     token = login().json()["token"]
     member = APIClient()
     member.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
-    member.patch("/auth/me", {"nickname": "새벽"}, format="json")
+    member.patch("/auth/me", {"nickname": "새벽", "photo": PHOTO}, format="json")
     token = member.put(
         "/auth/password", {"currentPassword": PASSWORD, "newPassword": "battery-staple-77"}, format="json"
     ).json()["token"]
@@ -49,12 +50,14 @@ def test_account_activity_is_logged():
         (Action.LOGIN_FAILED, "회원1"),
         (Action.LOGIN, "회원1"),
         (Action.PROFILE_UPDATE, "회원1"),
+        (Action.NICKNAME_PHOTO, "회원1"),
         (Action.PASSWORD_CHANGE, "회원1"),
         (Action.LOGOUT, "회원1"),
     ]
     failed = ActivityLog.objects.get(action=Action.LOGIN_FAILED)
     assert (failed.user, failed.ip, failed.user_agent) == (None, "127.0.0.1", "pytest-browser")
     assert ActivityLog.objects.get(action=Action.PROFILE_UPDATE).detail == {"before": "늘흰", "after": "새벽"}
+    assert ActivityLog.objects.get(action=Action.NICKNAME_PHOTO).detail == {"nickname": "새벽"}
     # 비밀번호는 어디에도 남기지 않는다.
     assert not ActivityLog.objects.filter(detail__icontains="battery").exists()
 

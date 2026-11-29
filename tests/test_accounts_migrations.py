@@ -44,3 +44,25 @@ def test_existing_admin_gets_admin_nickname_and_members_get_username(before_nick
         "member": "member",
         "a" * 30: "a" * 20,
     }
+
+
+BEFORE_VERIFICATION = WITH_NICKNAME
+WITH_VERIFICATION = [("accounts", "0003_nickname_verification")]
+
+
+@pytest.fixture
+def before_verification():
+    old_apps = migrate(BEFORE_VERIFICATION)
+    yield old_apps
+    executor = MigrationExecutor(connection)
+    executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+def test_existing_admin_is_verified_and_members_must_submit_photo(before_verification):
+    User = before_verification.get_model("accounts", "User")
+    User.objects.create(username="admin", nickname="관리자", is_staff=True, is_superuser=True)
+    User.objects.create(username="member", nickname="늘흰")
+
+    User = migrate(WITH_VERIFICATION).get_model("accounts", "User")
+
+    assert dict(User.objects.values_list("username", "verification")) == {"admin": "APPROVED", "member": "NONE"}
