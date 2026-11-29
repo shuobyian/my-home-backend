@@ -86,6 +86,12 @@ def test_signup_rejects_weak_password(password):
     assert not User.objects.exists()
 
 
+def test_signup_rejects_password_similar_to_username_with_correct_particle():
+    response = signup("longusername", "longusername")
+
+    assert response.json()["message"] == "password: 비밀번호가 아이디와 너무 유사합니다."
+
+
 # "ﬃ"(합자)는 NFKC로 "ffi" 세 글자가 되고, "ﷺ"는 공백이 든 문구가 된다. 저장될 값으로 검사해야 한다.
 @pytest.mark.parametrize(
     "username",
