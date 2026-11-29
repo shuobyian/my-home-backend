@@ -11,7 +11,7 @@ from apps.markets.models import Market
 
 pytestmark = pytest.mark.django_db
 
-PRODUCT_KEYS = ["id", "name", "level", "craftingPrice", "tool", "category", "materials"]
+PRODUCT_KEYS = ["id", "name", "level", "craftingPrice", "craftingCurrency", "tool", "category", "materials"]
 MATERIAL_KEYS = ["id", "product_id", "name", "basic", "count"]
 PAGE_KEYS = ["totalElements", "content"]
 ERROR_KEYS = ["statusCode", "message", "error"]
@@ -27,9 +27,10 @@ PRESENTED_KEYS = [
     "category",
     "product",
     "craftingPrice",
+    "craftingCurrency",
     "materials",
 ]
-PRESENTED_PRODUCT_KEYS = ["id", "name", "level", "craftingPrice", "tool", "category", "materials"]
+PRESENTED_PRODUCT_KEYS = ["id", "name", "level", "craftingPrice", "craftingCurrency", "tool", "category", "materials"]
 CHECK_KEYS = ["summary", "products", "markets", "problems"]
 CHECK_SUMMARY_KEYS = ["products", "markets", "results", "errors", "warnings", "infos"]
 CHECK_PRODUCT_KEYS = ["id", "name", "status", "resultId"]

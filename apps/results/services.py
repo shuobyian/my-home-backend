@@ -5,10 +5,13 @@ from apps.results.calculator import CraftingCalculator, MissingPriceError, Recip
 from apps.results.models import Result
 
 
-def list_results(name=None, tool=None, category=None):
+def list_results(name=None, tool=None, category=None, series=None):
+    """series는 시리즈 이름(예: 노블레스, 앰플)이다. 물품명 검색(name)과 함께 쓸 수 있도록 따로 받는다."""
     queryset = Result.objects.with_product().in_display_order()
     if name:
         queryset = queryset.filter(product__name__contains=name)
+    if series:
+        queryset = queryset.filter(product__name__contains=series)
     if tool:
         queryset = queryset.filter(product__tool=tool)
     if category:

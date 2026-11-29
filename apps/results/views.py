@@ -24,6 +24,7 @@ class ResultView(APIView):
             name=query_str(request, "name"),
             tool=query_choice(request, "tool", Tool),
             category=query_choice(request, "category", Category),
+            series=query_str(request, "series"),
         )
         results, total = paginate(queryset, page, size)
         return Response(

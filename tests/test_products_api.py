@@ -32,6 +32,7 @@ def test_list_products_with_page_and_name(client, catalog):
         "name": "판자",
         "level": 1,
         "craftingPrice": 50,
+        "craftingCurrency": "GOLD",
         "tool": "WOOD",
         "category": "NORMAL",
         "materials": [
@@ -303,6 +304,7 @@ def test_tool_values_match_frontend():
         "POTTERY_WHEEL",
         "ALCHEMY_KETTLE",
         "MIMI",
+        "ROBIN",
     ]
     assert Category.values == ["NORMAL", "EVENT"]
 
@@ -476,3 +478,28 @@ def test_bulk_create_name_with_comma_message(client, catalog):
     response = client.post("/product/all", payload, format="json")
 
     assert response.json()["message"] == "products.1.name: 이름에 콤마(,)를 넣을 수 없습니다."
+
+
+def test_robin_tool_and_gem_crafting_price(client, catalog):
+    created = client.post(
+        "/product", product_payload("로빈물품", tool="ROBIN", craftingPrice=1, craftingCurrency="GEM"), format="json"
+    )
+    assert created.status_code == 201
+    assert (created.json()["tool"], created.json()["craftingCurrency"]) == ("ROBIN", "GEM")
+
+    client.post("/result")
+    results = client.get("/result", {"tool": "ROBIN", "count": 5}).json()["content"]
+    # 젬 제작비는 여러 개 제작 배율 없이 개수만큼 든다
+    assert [(r["name"], r["craftingPrice"], r["craftingCurrency"]) for r in results] == [("로빈물품", 5, "GEM")]
+
+
+def test_crafting_currency_defaults_to_gold_and_rejects_unknown(client, catalog):
+    created = client.post("/product", product_payload("골드물품"), format="json")
+    assert created.json()["craftingCurrency"] == "GOLD"
+
+    rejected = client.post("/product", product_payload("이상한물품", craftingCurrency="RUBY"), format="json")
+    assert rejected.status_code == 400
+
+    product_id = created.json()["id"]
+    edited = client.put("/product", {"id": product_id, "craftingCurrency": "GEM", "materials": []}, format="json")
+    assert edited.json()["craftingCurrency"] == "GEM"

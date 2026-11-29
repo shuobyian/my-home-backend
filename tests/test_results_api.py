@@ -327,7 +327,7 @@ def test_query_choice_messages(client, catalog):
     client.post("/result")
     tool_message = (
         "tool 값이 올바르지 않습니다. "
-        "(WOOD, FIRE_PIT, SEWING_MACHINE, LEATHER, BRAZIER, POTTERY_WHEEL, ALCHEMY_KETTLE, MIMI)"
+        "(WOOD, FIRE_PIT, SEWING_MACHINE, LEATHER, BRAZIER, POTTERY_WHEEL, ALCHEMY_KETTLE, MIMI, ROBIN)"
     )
 
     assert client.get("/result", {"tool": "HAMMER"}).json() == {
@@ -351,3 +351,15 @@ def test_result_name_search_is_literal(client, catalog):
     client.post("/result")
 
     assert client.get("/result", {"name": "%"}).json()["content"] == []
+
+
+def test_filter_results_by_series(client, catalog):
+    make_product("노블레스 의자", [("나무", True, 1)])
+    make_product("로얄 노블레스 스툴", [("나무", True, 1)])
+    client.post("/result")
+
+    names = [r["name"] for r in client.get("/result", {"series": "노블레스"}).json()["content"]]
+    assert sorted(names) == ["노블레스 의자", "로얄 노블레스 스툴"]
+    # 물품명 검색과 함께 쓴다
+    both = client.get("/result", {"series": "노블레스", "name": "스툴"}).json()["content"]
+    assert [r["name"] for r in both] == ["로얄 노블레스 스툴"]

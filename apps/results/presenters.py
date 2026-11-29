@@ -5,6 +5,7 @@ from collections import Counter
 
 from apps.common.dates import js_datetime
 from apps.common.numbers import normalize
+from apps.products.models import CraftingCurrency
 from apps.results.calculator import CostSheet
 
 # 한 번에 여러 개 제작할 때 제작비 배율. 1~4개는 표, 5개 이상은 고정 배율.
@@ -16,6 +17,13 @@ def crafting_rate(count):
     if count >= 5:
         return BULK_CRAFTING_RATE
     return CRAFTING_RATES.get(count, 1)
+
+
+def total_crafting_price(product, count):
+    """count개 제작비. 골드는 여러 개 제작 배율을 곱하고, 젬은 개수만큼 그대로 든다."""
+    if product.crafting_currency == CraftingCurrency.GEM:
+        return product.crafting_price * count
+    return math.floor(product.crafting_price * count * crafting_rate(count))
 
 
 def present_result(result, sheet: CostSheet | None = None, count=1):
@@ -37,6 +45,7 @@ def present_result(result, sheet: CostSheet | None = None, count=1):
             "name": product.name,
             "level": product.level,
             "craftingPrice": product.crafting_price,
+            "craftingCurrency": product.crafting_currency,
             "tool": product.tool,
             "category": product.category,
             "materials": [
@@ -44,7 +53,8 @@ def present_result(result, sheet: CostSheet | None = None, count=1):
                 for material in product.materials.all()
             ],
         },
-        "craftingPrice": math.floor(product.crafting_price * count * crafting_rate(count)),
+        "craftingPrice": total_crafting_price(product, count),
+        "craftingCurrency": product.crafting_currency,
         "materials": [
             {
                 "name": material.name,
