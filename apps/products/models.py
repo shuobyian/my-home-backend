@@ -16,11 +16,19 @@ class Tool(models.TextChoices):
     POTTERY_WHEEL = "POTTERY_WHEEL", "도자기 물레"
     ALCHEMY_KETTLE = "ALCHEMY_KETTLE", "별님 연금솥"
     MIMI = "MIMI", "미미 화덕"
+    ROBIN = "ROBIN", "로빈 작업대"
 
 
 class Category(models.TextChoices):
     NORMAL = "NORMAL", "일반"
     EVENT = "EVENT", "이벤트"
+
+
+class CraftingCurrency(models.TextChoices):
+    """제작비(crafting_price)의 단위. 젬 제작비는 골드 합계에 더하지 않는다."""
+
+    GOLD = "GOLD", "골드"
+    GEM = "GEM", "젬"
 
 
 class ProductQuerySet(models.QuerySet):
@@ -34,6 +42,13 @@ class Product(models.Model):
     name = models.CharField(max_length=255, unique=True)
     level = models.IntegerField()
     crafting_price = models.IntegerField(db_column="craftingPrice")
+    crafting_currency = models.CharField(
+        max_length=16,
+        choices=CraftingCurrency.choices,
+        default=CraftingCurrency.GOLD,
+        db_default=CraftingCurrency.GOLD,
+        db_column="craftingCurrency",
+    )
     tool = models.CharField(max_length=255, choices=Tool.choices)
     category = models.CharField(max_length=255, choices=Category.choices)
 

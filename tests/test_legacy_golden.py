@@ -77,6 +77,7 @@ def fake_result(scenario, name):
         name=name,
         level=meta["level"],
         crafting_price=meta["craftingPrice"],
+        crafting_currency="GOLD",
         tool=meta["tool"],
         category=meta["category"],
         materials=SimpleNamespace(all=lambda: materials),

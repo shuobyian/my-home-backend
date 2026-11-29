@@ -12,7 +12,7 @@ from apps.common.fields import CsvSafeNameField, FiniteFloatField, Int32Field
 from apps.common.numbers import normalize
 from apps.experiences.models import Experience
 from apps.markets.models import Market, MarketGroup
-from apps.products.models import Category, Material, Product, Tool
+from apps.products.models import Category, CraftingCurrency, Material, Product, Tool
 from apps.products.serializers import MAX_MATERIAL_COUNT
 from apps.reports.models import ChangeTarget
 
@@ -45,6 +45,7 @@ def _product(pk):
         "name": row.name,
         "level": row.level,
         "craftingPrice": row.crafting_price,
+        "craftingCurrency": row.crafting_currency,
         "tool": row.tool,
         "category": row.category,
     }
@@ -77,6 +78,7 @@ TARGETS = {
             "name": CsvSafeNameField,
             "level": partial(Int32Field, min_value=1),
             "craftingPrice": partial(Int32Field, min_value=0),
+            "craftingCurrency": partial(serializers.ChoiceField, choices=CraftingCurrency.choices),
             "tool": partial(serializers.ChoiceField, choices=Tool.choices),
             "category": partial(serializers.ChoiceField, choices=Category.choices),
         },

@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.common.fields import CsvSafeNameField, FiniteFloatField, Int32Field, NumberField
-from apps.products.models import Category, Material, Product, Tool
+from apps.products.models import Category, CraftingCurrency, Material, Product, Tool
 
 # 재료 수량 상한 (현실적인 값만 받는다). 저장할 합계가 정수 컬럼 범위를 넘으면 결과 저장 시 따로 400으로 막는다.
 MAX_MATERIAL_COUNT = 1_000_000
@@ -22,6 +22,9 @@ class ProductInputSerializer(serializers.Serializer):
     name = CsvSafeNameField()
     level = Int32Field()
     craftingPrice = Int32Field(source="crafting_price")
+    craftingCurrency = serializers.ChoiceField(
+        source="crafting_currency", choices=CraftingCurrency.choices, default=CraftingCurrency.GOLD
+    )
     tool = serializers.ChoiceField(choices=Tool.choices)
     category = serializers.ChoiceField(choices=Category.choices, default=Category.NORMAL)
     materials = MaterialInputSerializer(many=True)
@@ -34,6 +37,9 @@ class ProductUpdateSerializer(serializers.Serializer):
     name = CsvSafeNameField(required=False)
     level = Int32Field(required=False)
     craftingPrice = Int32Field(source="crafting_price", required=False)
+    craftingCurrency = serializers.ChoiceField(
+        source="crafting_currency", choices=CraftingCurrency.choices, required=False
+    )
     tool = serializers.ChoiceField(choices=Tool.choices, required=False)
     category = serializers.ChoiceField(choices=Category.choices, required=False)
     materials = MaterialInputSerializer(many=True)
@@ -67,8 +73,9 @@ class MaterialSerializer(serializers.ModelSerializer):
 
 class ProductSerializer(serializers.ModelSerializer):
     craftingPrice = serializers.IntegerField(source="crafting_price")
+    craftingCurrency = serializers.CharField(source="crafting_currency")
     materials = MaterialSerializer(many=True, read_only=True)
 
     class Meta:
         model = Product
-        fields = ["id", "name", "level", "craftingPrice", "tool", "category", "materials"]
+        fields = ["id", "name", "level", "craftingPrice", "craftingCurrency", "tool", "category", "materials"]
