@@ -64,3 +64,21 @@ def test_renames_market_to_basic_material_keeping_rows_and_inventory():
     assert materials == [(wheat.pk, "밀", 5, "CROP")]
     assert items == [(wheat.pk, 3)]
     assert "basic_material" in tables and "market" not in tables
+
+
+BEFORE_ACTUAL = [("markets", "0003_rename_market_basic_material")]
+AFTER_ACTUAL = [("markets", "0004_basic_material_actual_price")]
+
+
+def test_fills_actual_price_by_name_and_leaves_unknown_empty():
+    executor = migrate(BEFORE_ACTUAL)
+    try:
+        old = executor.loader.project_state(BEFORE_ACTUAL).apps.get_model("markets", "BasicMaterial")
+        old.objects.bulk_create(old(name=name, price=1) for name in ["밀", "빨간 별 열매", "자수정"])
+        executor = migrate(AFTER_ACTUAL)
+        new = executor.loader.project_state(AFTER_ACTUAL).apps.get_model("markets", "BasicMaterial")
+        prices = dict(new.objects.values_list("name", "actual_price"))
+    finally:
+        migrate()
+
+    assert prices == {"밀": 1000, "빨간 별 열매": 3000, "자수정": None}

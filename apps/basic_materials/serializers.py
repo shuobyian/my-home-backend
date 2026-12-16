@@ -5,9 +5,11 @@ from apps.common.fields import CsvSafeNameField, Int32Field
 
 
 class BasicMaterialSerializer(serializers.ModelSerializer):
+    actualPrice = serializers.IntegerField(source="actual_price", allow_null=True)
+
     class Meta:
         model = BasicMaterial
-        fields = ["id", "name", "price", "group"]
+        fields = ["id", "name", "price", "actualPrice", "group"]
 
 
 class BasicMaterialUpdateSerializer(serializers.Serializer):
@@ -16,6 +18,8 @@ class BasicMaterialUpdateSerializer(serializers.Serializer):
     id = Int32Field(required=False)
     name = CsvSafeNameField(required=False)
     price = Int32Field(required=False)
+    # 비우려면 null을 보낸다
+    actualPrice = Int32Field(source="actual_price", required=False, allow_null=True, min_value=0)
     group = serializers.ChoiceField(choices=BasicMaterialGroup.choices, required=False)
 
 

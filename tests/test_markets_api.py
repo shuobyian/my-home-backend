@@ -72,7 +72,7 @@ def test_update_market_group_only_keeps_name_and_price(client, catalog):
     response = put_markets(client, [{"id": wood.id, "group": "TIMBER"}])
 
     assert response.status_code == 200
-    assert response.json() == [{"id": wood.id, "name": "나무", "price": 10, "group": "TIMBER"}]
+    assert response.json() == [{"id": wood.id, "name": "나무", "price": 10, "actualPrice": None, "group": "TIMBER"}]
     wood.refresh_from_db()
     assert (wood.name, wood.price, wood.group) == ("나무", 10, "TIMBER")
 
@@ -208,3 +208,18 @@ def test_old_market_path_is_gone(client, catalog):
     assert client.get("/market").status_code == 404
     assert client.put("/market", [{"name": "돌", "price": 3}], format="json").status_code == 404
     assert not BasicMaterial.objects.filter(name="돌").exists()
+
+
+def test_actual_price_is_saved_and_cleared(client, catalog):
+    wood = BasicMaterial.objects.get(name="나무")
+
+    saved = client.put("/basic-material", [{"id": wood.id, "actualPrice": 7000}], format="json")
+    cleared = client.put("/basic-material", [{"id": wood.id, "actualPrice": None}], format="json")
+    negative = client.put("/basic-material", [{"id": wood.id, "actualPrice": -1}], format="json")
+
+    assert saved.status_code == 200
+    assert next(m for m in saved.json() if m["id"] == wood.id)["actualPrice"] == 7000
+    assert cleared.status_code == 200
+    assert negative.status_code == 400
+    wood.refresh_from_db()
+    assert wood.actual_price is None

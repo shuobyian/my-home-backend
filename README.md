@@ -275,8 +275,8 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 | POST | `/product/all` | `{products: [...]}` 일괄 추가 (이미 있는 물품은 건너뜀), 새 물품 전부의 결과도 생성 (관리자) |
 | PUT | `/product` | 물품 수정 (보낸 필드만 수정, 재료는 통째로 교체), 이 물품과 상위 물품의 결과도 갱신 (관리자) |
 | DELETE | `/product` | `{ids: [...]}` 또는 `[id, ...]` 삭제 (재료·결과도 함께 삭제) (관리자) |
-| GET | `/basic-material` | 시세 목록 `[{id, name, price, group}]` |
-| PUT | `/basic-material` | `[{id?, name?, price?, group?}]` 시세 수정/추가(새 시세의 group은 없으면 `ETC`) 후 전체 결과 동기화. 이름을 바꾸면 그 이름을 쓰는 기본 재료도 바뀌고, 새 시세로 계산할 수 있게 된 물품의 결과도 생성. 모르는 id는 400 (관리자) |
+| GET | `/basic-material` | 기초 재료 목록 `[{id, name, price, actualPrice, group}]` (price는 의뢰 게시판 기준 가격(골드), actualPrice는 유저 거래 실제 시세(원, 없으면 null)) |
+| PUT | `/basic-material` | `[{id?, name?, price?, actualPrice?, group?}]` 시세 수정/추가(새 시세의 group은 없으면 `ETC`) 후 전체 결과 동기화. 이름을 바꾸면 그 이름을 쓰는 기본 재료도 바뀌고, 새 시세로 계산할 수 있게 된 물품의 결과도 생성. 모르는 id는 400 (관리자) |
 | DELETE | `/basic-material` | `{ids: [...]}` 또는 `[id, ...]` 삭제, `{deletedIds}` (재료로 쓰이는 시세는 400, 없는 id는 무시) (관리자) |
 | POST | `/result` | 전체 동기화 (빠진 결과 생성 + 낡은 결과 제자리 갱신, 계산할 수 없는 물품은 건너뜀). 항상 201, 새로 만든 결과 행만 응답 (관리자) |
 | GET | `/result?page&size&name&count&tool&category` | 결과 목록 (`count`개 제작 기준) |
