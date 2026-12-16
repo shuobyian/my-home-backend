@@ -1,5 +1,6 @@
 from apps.basic_materials.models import BasicMaterial
 from apps.common.exceptions import BadRequest
+from apps.common.hangul import filter_by_name
 from apps.products.recipes import load_recipes
 from apps.results.calculator import CraftingCalculator, MissingPriceError, RecipeError
 from apps.results.models import Result
@@ -9,7 +10,7 @@ def list_results(name=None, tool=None, category=None, series=None):
     """series는 시리즈 이름(예: 노블레스, 앰플)이다. 물품명 검색(name)과 함께 쓸 수 있도록 따로 받는다."""
     queryset = Result.objects.with_product().in_display_order()
     if name:
-        queryset = queryset.filter(product__name__contains=name)
+        queryset = filter_by_name(queryset, "product__name", name)
     if series:
         queryset = queryset.filter(product__name__contains=series)
     if tool:
