@@ -5,8 +5,8 @@ from apps.inventories.models import InventoryItem
 
 
 class InventoryItemSerializer(serializers.ModelSerializer):
-    marketId = serializers.IntegerField(source="market_id")
-    name = serializers.CharField(source="market.name")
+    marketId = serializers.IntegerField(source="basic_material_id")
+    name = serializers.CharField(source="basic_material.name")
 
     class Meta:
         model = InventoryItem
@@ -16,5 +16,5 @@ class InventoryItemSerializer(serializers.ModelSerializer):
 class InventoryUpdateSerializer(serializers.Serializer):
     """PUT /inventory 항목. count를 0으로 보내면 보유 목록에서 뺀다."""
 
-    marketId = Int32Field(source="market_id")
+    marketId = Int32Field(source="basic_material_id")
     count = Int32Field(min_value=0)

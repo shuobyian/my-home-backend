@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from apps.markets.models import Market
+from apps.basic_materials.models import BasicMaterial
 
 pytestmark = pytest.mark.django_db
 
@@ -104,7 +104,7 @@ def test_delete_product_key_order(client, catalog):
 
 
 def test_market_key_order(client, catalog):
-    wood_id = Market.objects.get(name="나무").id
+    wood_id = BasicMaterial.objects.get(name="나무").id
 
     assert list(client.get("/market").json()[0]) == ["id", "name", "price", "group"]
     body = client.put("/market", [{"id": wood_id, "price": 11}], format="json").json()
@@ -112,7 +112,7 @@ def test_market_key_order(client, catalog):
 
 
 def test_delete_market_key_order(client, catalog):
-    gold = Market.objects.create(name="금", price=1000)
+    gold = BasicMaterial.objects.create(name="금", price=1000)
 
     body = client.delete("/market", {"ids": [gold.id]}, format="json").json()
 
@@ -121,7 +121,7 @@ def test_delete_market_key_order(client, catalog):
 
 def test_catalog_check_key_order(client, catalog):
     # 결과를 만들지 않아서 MISSING_RESULT(물품 문제)와 REQUIRED_PRODUCT_MISSING(물품 없음)이 함께 나온다.
-    Market.objects.create(name="금", price=1000)  # UNUSED_MARKET(시세 문제)
+    BasicMaterial.objects.create(name="금", price=1000)  # UNUSED_MARKET(시세 문제)
 
     body = client.get("/catalog/check").json()
 

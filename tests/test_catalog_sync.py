@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from apps.markets.models import Market
+from apps.basic_materials.models import BasicMaterial
 from apps.products.models import Material, Product
 from apps.results.models import Result
 from tests.factories import make_product
@@ -175,7 +175,7 @@ def test_preexisting_problem_does_not_block_other_writes(client, catalog):
     assert client.post("/result").status_code == 201
     chair = results_by_name()["의자"]
     # 의자가 쓰는 천 시세를 DB에서 지웠다 (이미 있던 문제).
-    Market.objects.filter(name="천").delete()
+    BasicMaterial.objects.filter(name="천").delete()
 
     response = client.put("/product", {"id": catalog["판자"].id, "materials": [basic("나무", 5)]}, format="json")
 
@@ -185,7 +185,7 @@ def test_preexisting_problem_does_not_block_other_writes(client, catalog):
     # 계산할 수 없는 의자의 결과는 지우지 않고 마지막 값으로 둔다.
     assert results_by_name()["의자"] == chair
 
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
     assert client.put("/market", [{"id": wood.id, "price": 20}], format="json").status_code == 200
     assert results_by_name()["식탁"]["total_price"] == 220
     assert results_by_name()["의자"] == chair
@@ -193,7 +193,7 @@ def test_preexisting_problem_does_not_block_other_writes(client, catalog):
 
 def test_edit_of_legacy_broken_product_allowed_without_new_problem(client, catalog):
     assert client.post("/result").status_code == 201
-    Market.objects.filter(name="천").delete()
+    BasicMaterial.objects.filter(name="천").delete()
     chair = catalog["의자"]
 
     # 문제(천)를 그대로 둔 채 다른 필드만 고쳐도 된다.
@@ -218,7 +218,7 @@ def break_plank_and_chair(client, catalog):
     """여러 단계에 걸친 이미 있던 문제를 만든다. 판자는 시세 없는 은을 쓰고, 의자는 DB에서 지운 천을 쓴다."""
     assert client.post("/result").status_code == 201
     catalog["판자"].materials.update(name="은")
-    Market.objects.filter(name="천").delete()
+    BasicMaterial.objects.filter(name="천").delete()
     return results_by_name()
 
 
@@ -249,7 +249,7 @@ def test_adding_missing_market_while_sub_product_stays_broken_is_allowed(client,
     response = client.put("/market", [{"name": "천", "price": 7}], format="json")
 
     assert response.status_code == 200, response.json()
-    assert Market.objects.filter(name="천").exists()
+    assert BasicMaterial.objects.filter(name="천").exists()
     assert results_by_name() == before
 
 
@@ -347,13 +347,13 @@ def test_new_cycle_through_product_blocked_by_legacy_cycle_is_rejected(client, w
 def test_market_price_overflow_rejected_and_new_market_rolled_back(client, catalog):
     assert client.post("/result").status_code == 201
     before = results_by_name()
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     response = client.put("/market", [{"id": wood.id, "price": 2**31 - 1}, {"name": "금", "price": 1}], format="json")
 
     assert response.status_code == 400
     assert response.json()["message"] == "합계 금액이 너무 커서 저장할 수 없습니다. (판자, 식탁, 의자)"
-    assert not Market.objects.filter(name="금").exists()
+    assert not BasicMaterial.objects.filter(name="금").exists()
     wood.refresh_from_db()
     assert wood.price == 10
     assert results_by_name() == before
@@ -365,7 +365,7 @@ def test_rename_market_propagates_to_basic_materials_and_results(client, catalog
     # '나무'라는 물품도 있고, 그 물품을 하위 물품(basic=False)으로 쓰는 레시피도 있다.
     make_product("나무", [("못", True, 1)])
     crate = make_product("나무상자", [("나무", False, 2)])
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     response = client.put("/market", [{"id": wood.id, "name": "원목"}], format="json")
 
@@ -382,7 +382,7 @@ def test_rename_market_propagates_to_basic_materials_and_results(client, catalog
     assert {name: after[name]["id"] for name in before} == {name: row["id"] for name, row in before.items()}
 
     # 맞바꾸기는 시세 이름 unique 제약에 걸려 기존 메시지로 거절하고, 재료도 바꾸지 않는다.
-    nail = Market.objects.get(name="못")
+    nail = BasicMaterial.objects.get(name="못")
     swap = [{"id": wood.id, "name": "못"}, {"id": nail.id, "name": "원목"}]
     response = client.put("/market", swap, format="json")
     assert response.status_code == 400
@@ -392,7 +392,7 @@ def test_rename_market_propagates_to_basic_materials_and_results(client, catalog
 
 
 def test_rename_market_and_add_old_name_in_same_request(client, catalog):
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     items = [{"id": wood.id, "name": "원목"}, {"name": "나무", "price": 1}]
     response = client.put("/market", items, format="json")
@@ -419,20 +419,20 @@ def test_new_market_creates_results_of_now_computable_products(client, catalog):
 def test_delete_unused_market(client, catalog):
     assert client.post("/result").status_code == 201
     before = results_by_name()
-    gold = Market.objects.create(name="금", price=1000)
+    gold = BasicMaterial.objects.create(name="금", price=1000)
 
     response = client.delete("/market", {"ids": [gold.id]}, format="json")
 
     assert response.status_code == 200
     assert response.json() == {"deletedIds": [gold.id]}
-    assert list(Market.objects.order_by("id").values_list("name", flat=True)) == ["나무", "못", "천"]
+    assert list(BasicMaterial.objects.order_by("id").values_list("name", flat=True)) == ["나무", "못", "천"]
     assert results_by_name() == before
 
 
 def test_delete_used_market_rejected_with_sorted_pairs(client, catalog):
     make_product("가방", [("천", True, 1), ("못", True, 1), ("천", True, 2)])
-    gold = Market.objects.create(name="금", price=1000)
-    ids = [Market.objects.get(name=name).id for name in ["천", "못", "나무"]] + [gold.id]
+    gold = BasicMaterial.objects.create(name="금", price=1000)
+    ids = [BasicMaterial.objects.get(name=name).id for name in ["천", "못", "나무"]] + [gold.id]
 
     response = client.delete("/market", {"ids": ids}, format="json")
 
@@ -442,11 +442,11 @@ def test_delete_used_market_rejected_with_sorted_pairs(client, catalog):
         "물품의 재료로 쓰이는 시세는 삭제할 수 없습니다. (가방: 못, 가방: 천, 식탁: 못, 의자: 천, 판자: 나무)"
     )
     # 쓰지 않는 금도 함께 남는다 (요청 전체를 취소한다).
-    assert Market.objects.count() == 4
+    assert BasicMaterial.objects.count() == 4
 
 
 def test_delete_unknown_ids_ignored(client, catalog):
-    gold = Market.objects.create(name="금", price=1000)
+    gold = BasicMaterial.objects.create(name="금", price=1000)
 
     response = client.delete("/market", {"ids": [999, gold.id, gold.id]}, format="json")
 
@@ -455,7 +455,7 @@ def test_delete_unknown_ids_ignored(client, catalog):
     empty = client.delete("/market", {"ids": []}, format="json")
     assert empty.status_code == 200
     assert empty.json() == {"deletedIds": []}
-    assert Market.objects.count() == 3
+    assert BasicMaterial.objects.count() == 3
 
 
 def test_post_result_creates_missing_and_refreshes_stale_in_place(client, catalog):

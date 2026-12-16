@@ -17,7 +17,7 @@ apps/common/            공통 (Nest 호환 에러 형식, 쿼리 파싱, 숫자
 apps/accounts/          회원(user), 닉네임 인증 사진(nickname_photo), 로그인 토큰 — /auth
 apps/products/          물품(product), 재료(material) — /product
   recipes.py            레시피 읽기 (전체 레시피와 물품 id를 쿼리 2번으로 계산기 입력 형태로 읽는다)
-apps/markets/           시세(market) — /market
+apps/basic_materials/   기초 재료와 시세(basic_material, 앱 label은 markets) — /market
 apps/results/           계산 결과(result) — /result, 데이터 점검 — /catalog/check
   calculator.py         핵심 계산 로직 (DB와 무관한 순수 모듈)
   diagnosis.py          카탈로그 진단 (차단 문제를 한 번에 모두 찾는 순수 모듈)
@@ -206,7 +206,7 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 - 인증 회원은 기초 재료(시세가 있는 최하위 재료)를 몇 개 가졌는지 저장할 수 있다(`/inventory`). 본인 것만 읽고 쓴다.
   시세를 id로 가리켜서 시세 이름을 바꾸면 따라가고, 시세나 회원이 지워지면 함께 지워진다.
   프론트는 결과·장바구니 합산·시세 조작 모드 결과에서 필요 개수에서 보유 개수를 뺀 부족 개수를 함께 보여 준다.
-- 시세마다 얻는 곳 분류(`group`: 작물·광물·별빛 재료 등, `apps/markets/models.py`의 `MarketGroup`)가 있다.
+- 시세마다 얻는 곳 분류(`group`: 작물·광물·별빛 재료 등, `apps/basic_materials/models.py`의 `BasicMaterialGroup`)가 있다.
   프론트가 재료를 묶어 보여 주는 데만 쓰고 계산에는 쓰지 않는다. 분류를 보내지 않은 새 시세는 기타(`ETC`)이고,
   관리자가 시세 관리 화면에서 고친다. 분류를 추가하거나 이름을 바꾸려면 백엔드와 프론트의 목록을 함께 고친다.
 - 관리자는 `python manage.py createsuperuser`로 만든다. 이미 가입한 회원을 관리자로 바꾸려면

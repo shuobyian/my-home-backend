@@ -1,10 +1,14 @@
-"""common 마이그레이션. 운영 DB처럼 제약 없이 넘겨받은 market에 빠진 제약을 채우는지 본다."""
+"""common 마이그레이션. 운영 DB처럼 제약 없이 넘겨받은 market에 빠진 제약을 채우는지 본다.
+
+최신 스키마에서는 market이 basic_material로 이름이 바뀌므로(markets.0003) 마이그레이션 뒤에는 새 이름으로 확인한다.
+제약 이름(market_pkey 등)은 테이블 이름을 바꿔도 그대로 남는다.
+"""
 
 import pytest
 from django.db import IntegrityError, connection
 from django.db.migrations.executor import MigrationExecutor
 
-from apps.markets.models import Market
+from apps.basic_materials.models import BasicMaterial
 
 pytestmark = [
     pytest.mark.django_db(transaction=True),
@@ -48,18 +52,18 @@ def replace_market(ddl):
     fetchall("INSERT INTO market (id, name, price) VALUES (1, '나무', 10), (2, '못', 5), (5, '천', 7)")
 
 
-def market_keys():
+def basic_material_keys():
     return fetchall(
         "SELECT conname, contype FROM pg_constraint"
-        " WHERE conrelid = 'market'::regclass AND contype IN ('p', 'u') ORDER BY contype, conname"
+        " WHERE conrelid = 'basic_material'::regclass AND contype IN ('p', 'u') ORDER BY contype, conname"
     )
 
 
-def has_inventory_market_foreign_key():
+def has_inventory_basic_material_foreign_key():
     return bool(
         fetchall(
             "SELECT 1 FROM pg_constraint WHERE conrelid = 'inventories_inventoryitem'::regclass"
-            " AND contype = 'f' AND confrelid = 'market'::regclass"
+            " AND contype = 'f' AND confrelid = 'basic_material'::regclass"
         )
     )
 
@@ -73,8 +77,8 @@ def restore_market():
 
 
 def test_new_database_keeps_django_constraints():
-    assert market_keys() == [("market_pkey", "p"), ("market_name_key", "u")]
-    assert has_inventory_market_foreign_key()
+    assert basic_material_keys() == [("market_pkey", "p"), ("market_name_key", "u")]
+    assert has_inventory_basic_material_foreign_key()
 
 
 @pytest.mark.usefixtures("restore_market")
@@ -83,10 +87,10 @@ def test_adds_missing_constraints_to_production_market():
 
     migrate()
 
-    assert market_keys() == [("market_pkey", "p"), ("market_name_key", "u")]
+    assert basic_material_keys() == [("market_pkey", "p"), ("market_name_key", "u")]
     assert fetchall(
         "SELECT column_name, data_type, character_maximum_length, is_nullable, is_identity"
-        " FROM information_schema.columns WHERE table_name = 'market' ORDER BY ordinal_position"
+        " FROM information_schema.columns WHERE table_name = 'basic_material' ORDER BY ordinal_position"
     ) == [
         ("id", "integer", None, "NO", "YES"),
         ("name", "character varying", 255, "NO", "NO"),
@@ -95,12 +99,12 @@ def test_adds_missing_constraints_to_production_market():
         ("group", "character varying", 255, "NO", "NO"),
     ]
     # update_markets처럼 bulk_create로 추가해도 지금 있는 최대 id 다음 번호를 받는다.
-    (created,) = Market.objects.bulk_create([Market(name="돌", price=3)])
+    (created,) = BasicMaterial.objects.bulk_create([BasicMaterial(name="돌", price=3)])
     assert created.id == 6
     # 같은 이름의 시세는 DB가 막는다 (update_markets가 이 에러로 "이미 존재하는 시세 이름"을 알린다).
     with pytest.raises(IntegrityError):
-        Market.objects.create(name="나무", price=1)
-    assert has_inventory_market_foreign_key()
+        BasicMaterial.objects.create(name="나무", price=1)
+    assert has_inventory_basic_material_foreign_key()
 
 
 @pytest.mark.usefixtures("restore_market")
@@ -109,6 +113,6 @@ def test_keeps_existing_typeorm_constraints():
 
     migrate()
 
-    assert market_keys() == [("PK_1e9a2963edfd331d92018e3abac", "p"), ("UQ_1aeb3f3714d39ebc4697c220e97", "u")]
-    assert Market.objects.create(name="돌", price=3).id == 6
-    assert has_inventory_market_foreign_key()
+    assert basic_material_keys() == [("PK_1e9a2963edfd331d92018e3abac", "p"), ("UQ_1aeb3f3714d39ebc4697c220e97", "u")]
+    assert BasicMaterial.objects.create(name="돌", price=3).id == 6
+    assert has_inventory_basic_material_foreign_key()

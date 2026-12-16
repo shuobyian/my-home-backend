@@ -19,9 +19,9 @@ from django.db import IntegrityError, transaction
 from django.db.transaction import TransactionManagementError
 from django.utils import timezone
 
+from apps.basic_materials.models import BasicMaterial
 from apps.common.exceptions import BadRequest
 from apps.experiences.services import AMPLE_PRODUCT_NAME
-from apps.markets.models import Market
 from apps.products.recipes import load_catalog
 from apps.results.diagnosis import (
     BLOCKED_BY_SUB_PRODUCT,
@@ -114,14 +114,14 @@ class CatalogCheck:
 
 
 def lock_catalog():
-    """카탈로그 쓰기의 전역 잠금. 시세 행 전체를 id 순서로 잠근다 (Market.lock_all).
+    """카탈로그 쓰기의 전역 잠금. 시세 행 전체를 id 순서로 잠근다 (BasicMaterial.lock_all).
 
     결과를 쓰는 작업끼리, 그리고 시세·물품 쓰기끼리 순서대로 실행되게 한다. 모든 카탈로그 쓰기가 이 잠금을 가장 먼저
     잡는다. 트랜잭션 밖에서는 잠금이 바로 풀리므로 막는다 (SQLite는 FOR UPDATE가 없어서 Django가 막아 주지 않는다).
     """
     if not transaction.get_connection().in_atomic_block:
         raise TransactionManagementError("lock_catalog()는 트랜잭션 안에서만 부를 수 있습니다.")
-    list(Market.objects.lock_all().values_list("id", flat=True))
+    list(BasicMaterial.objects.lock_all().values_list("id", flat=True))
 
 
 def begin_catalog_change():
@@ -185,7 +185,7 @@ def check_catalog():
     물품과 시세, 호두작 계산에 쓰는 물품의 결과 누락(warning), 쓰지 않는 시세(info)를 함께 알린다.
     """
     recipes, product_ids = load_catalog()
-    markets = list(Market.objects.order_by("id").values_list("id", "name", "price"))
+    markets = list(BasicMaterial.objects.order_by("id").values_list("id", "name", "price"))
     stored = _stored_results()
     diagnosis = diagnose(recipes, product_ids, {name: price for _, name, price in markets})
 
@@ -265,8 +265,9 @@ def _check_problem_order(problem):
 def _load():
     """레시피(쿼리 2번)와 DB 시세(1번)를 읽는다. (recipes, product_ids, prices)"""
     recipes, product_ids = load_catalog()
-    # 시세 읽기는 name을 첫 필드로 둔다. Postgres 잠금 테스트가 'SELECT "market"."name"' 조각으로 이 읽기를 찾는다.
-    prices = dict(Market.objects.values_list("name", "price"))
+    # 시세 읽기는 name을 첫 필드로 둔다.
+    # Postgres 잠금 테스트가 'SELECT "basic_material"."name"' 조각으로 이 읽기를 찾는다.
+    prices = dict(BasicMaterial.objects.values_list("name", "price"))
     return recipes, product_ids, prices
 
 

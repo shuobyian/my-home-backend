@@ -2,9 +2,9 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.basic_materials.models import BasicMaterial
 from apps.experiences.models import Experience
 from apps.logs.models import Action, ActivityLog
-from apps.markets.models import Market
 from apps.products.models import Material
 from apps.reports.models import Report
 
@@ -65,7 +65,7 @@ def test_change_can_point_at_market_product_and_material(catalog):
     plank = catalog["판자"]
     body = write_report(
         member_client(),
-        {"target": "MARKET", "targetId": Market.objects.get(name="나무").pk, "field": "price", "value": 12},
+        {"target": "MARKET", "targetId": BasicMaterial.objects.get(name="나무").pk, "field": "price", "value": 12},
         {"target": "PRODUCT", "targetId": plank.pk, "field": "tool", "value": "FIRE_PIT"},
         {"target": "MATERIAL", "targetId": Material.objects.get(product=plank).pk, "field": "count", "value": 2.5},
     )

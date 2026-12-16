@@ -8,10 +8,10 @@ from functools import partial
 
 from rest_framework import serializers
 
+from apps.basic_materials.models import BasicMaterial, BasicMaterialGroup
 from apps.common.fields import CsvSafeNameField, FiniteFloatField, Int32Field
 from apps.common.numbers import normalize
 from apps.experiences.models import Experience
-from apps.markets.models import Market, MarketGroup
 from apps.products.models import Category, CraftingCurrency, Material, Product, Tool
 from apps.products.serializers import MAX_MATERIAL_COUNT
 from apps.reports.models import ChangeTarget
@@ -31,7 +31,7 @@ def _experience(pk):
 
 
 def _market(pk):
-    row = Market.objects.filter(pk=pk).first()
+    row = BasicMaterial.objects.filter(pk=pk).first()
     if row is None:
         return None
     return row.name, {"name": row.name, "price": row.price, "group": row.group}
@@ -69,7 +69,7 @@ TARGETS = {
         {
             "name": CsvSafeNameField,
             "price": partial(Int32Field, min_value=0),
-            "group": partial(serializers.ChoiceField, choices=MarketGroup.choices),
+            "group": partial(serializers.ChoiceField, choices=BasicMaterialGroup.choices),
         },
     ),
     ChangeTarget.PRODUCT: (

@@ -2,8 +2,8 @@
 
 import pytest
 
+from apps.basic_materials.models import BasicMaterial
 from apps.experiences.services import AMPLE_PRODUCT_NAME
-from apps.markets.models import Market
 from apps.results.models import Result
 from tests.factories import make_product
 
@@ -33,8 +33,8 @@ def broken(client, catalog):
     결과를 만든 뒤 DB를 직접 고쳐 문제를 만든다 (쓰기 API는 새 차단 문제를 거절한다).
     """
     assert client.post("/result").status_code == 201
-    Market.objects.create(name="금", price=2**30)
-    Market.objects.create(name="철", price=1)  # 쓰는 물품이 없다
+    BasicMaterial.objects.create(name="금", price=2**30)
+    BasicMaterial.objects.create(name="철", price=1)  # 쓰는 물품이 없다
     products = {
         **catalog,
         "불량품": make_product("불량품", [("없는물품", False, 1), ("못", False, 1)]),
@@ -46,7 +46,7 @@ def broken(client, catalog):
         "천": make_product("천", [("나무", True, 1)]),  # 시세 '천'과 이름이 같고 결과가 없다
     }
     Result.objects.filter(product=catalog["의자"]).update(total_price=1)
-    return {"products": products, "markets": {market.name: market for market in Market.objects.all()}}
+    return {"products": products, "markets": {market.name: market for market in BasicMaterial.objects.all()}}
 
 
 def test_check_reports_every_problem_in_order(client, broken):
@@ -206,7 +206,7 @@ def test_check_after_sync_leaves_only_required_product_warning(client, catalog):
 
 
 def test_check_after_sync_with_ample_leaves_only_info(client, catalog, ample):
-    Market.objects.create(name="금", price=1000)
+    BasicMaterial.objects.create(name="금", price=1000)
     assert client.post("/result").status_code == 201
 
     body = client.get("/catalog/check").json()

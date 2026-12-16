@@ -4,7 +4,7 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
-from apps.markets.models import Market
+from apps.basic_materials.models import BasicMaterial
 from apps.results.calculator import CraftingCalculator, Ingredient
 from apps.results.models import Result
 from tests.factories import make_product
@@ -102,7 +102,7 @@ def test_calculator_reports_missing_price(client, catalog):
 
 def test_update_markets_recalculates_results(client, catalog):
     client.post("/result")
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     response = client.put("/market", [{"id": wood.id, "name": "나무", "price": 20}], format="json")
 
@@ -117,7 +117,7 @@ def test_update_markets_ignores_preexisting_problems(client, catalog):
     # 결과가 저장된 뒤 레시피가 잘못 바뀐 물품 (DB 직접 수정)
     catalog["의자"].materials.filter(name="판자").update(name="없는물품")
     chair_before = Result.objects.values("id", "names", "counts", "prices", "total_price").get(product=catalog["의자"])
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     response = client.put("/market", [{"id": wood.id, "price": 999}], format="json")
 
@@ -185,14 +185,14 @@ def test_recalculate_command(catalog):
     call_command("recalculate_results", "--create-missing")
     assert Result.objects.count() == 4
 
-    Market.objects.filter(name="천").update(price=100)
+    BasicMaterial.objects.filter(name="천").update(price=100)
     call_command("recalculate_results")
     assert Result.objects.get(product__name="새물품").total_price == 100
 
 
 def test_recalculate_command_fails_without_saving(catalog):
     call_command("recalculate_results", "--create-missing")
-    Market.objects.filter(name="천").delete()
+    BasicMaterial.objects.filter(name="천").delete()
 
     with pytest.raises(CommandError, match="시세 정보가 없는 재료"):
         call_command("recalculate_results")
@@ -210,7 +210,7 @@ def test_calculator_preview_has_no_storage_limit(client, catalog):
 
 
 def test_result_total_over_integer_column_is_not_saved(client, catalog):
-    Market.objects.filter(name="나무").update(price=2**31 - 1)
+    BasicMaterial.objects.filter(name="나무").update(price=2**31 - 1)
 
     response = client.post("/result")
 
@@ -291,7 +291,7 @@ def test_create_missing_results_only_adds_missing(client, catalog):
 
 def test_recalculate_command_rolls_back_when_create_missing_fails(catalog):
     call_command("recalculate_results", "--create-missing", stdout=StringIO())
-    Market.objects.filter(name="나무").update(price=1000)
+    BasicMaterial.objects.filter(name="나무").update(price=1000)
     make_product("불량품", [("없는물품", False, 1)])
 
     with pytest.raises(CommandError) as error:
