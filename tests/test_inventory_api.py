@@ -46,8 +46,8 @@ def test_save_returns_whole_inventory_in_market_order(markets):
     response = client.put("/inventory", [{"marketId": markets["나무"].id, "count": 120}], format="json")
 
     expected = [
-        {"marketId": markets["나무"].id, "name": "나무", "count": 120},
-        {"marketId": markets["천"].id, "name": "천", "count": 4},
+        {"basicMaterialId": markets["나무"].id, "marketId": markets["나무"].id, "name": "나무", "count": 120},
+        {"basicMaterialId": markets["천"].id, "marketId": markets["천"].id, "name": "천", "count": 4},
     ]
     assert response.status_code == 200
     assert response.json() == expected
@@ -61,7 +61,7 @@ def test_save_updates_count_and_zero_removes_item(markets):
 
     response = client.put("/inventory", [{"marketId": wood, "count": 0}, {"marketId": nail, "count": 9}], format="json")
 
-    assert response.json() == [{"marketId": nail, "name": "못", "count": 9}]
+    assert response.json() == [{"basicMaterialId": nail, "marketId": nail, "name": "못", "count": 9}]
     assert InventoryItem.objects.count() == 1
 
 
@@ -116,7 +116,9 @@ def test_market_rename_and_delete_follow_inventory(client, markets):
     member.put("/inventory", [{"marketId": cloth, "count": 4}], format="json")
 
     assert client.put("/market", [{"id": cloth, "name": "비단"}], format="json").status_code == 200
-    assert member.get("/inventory").json() == [{"marketId": cloth, "name": "비단", "count": 4}]
+    assert member.get("/inventory").json() == [
+        {"basicMaterialId": cloth, "marketId": cloth, "name": "비단", "count": 4}
+    ]
 
     assert client.delete("/market", {"ids": [cloth]}, format="json").status_code == 200
     assert member.get("/inventory").json() == []
@@ -132,3 +134,12 @@ def test_withdraw_removes_inventory(markets):
     assert member.delete("/auth/me", {"password": "correct-horse-42"}, format="json").status_code == 204
 
     assert not InventoryItem.objects.exists()
+
+
+def test_save_accepts_new_basic_material_id_name(markets):
+    client = member_client()
+    wood = markets["나무"].id
+
+    response = client.put("/inventory", [{"basicMaterialId": wood, "count": 5}], format="json")
+
+    assert response.json() == [{"basicMaterialId": wood, "marketId": wood, "name": "나무", "count": 5}]

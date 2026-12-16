@@ -69,9 +69,15 @@ def present_result(result, sheet: CostSheet | None = None, count=1):
 def present_catalog_check(check):
     """데이터 점검(GET /catalog/check) 응답. 키와 키 순서는 프론트엔드(types/catalog.ts)와 맞춘다."""
     severities = Counter(problem.severity for problem in check.problems)
+    basic_materials = [
+        {"id": usage.id, "name": usage.name, "price": usage.price, "usedBy": list(usage.used_by)}
+        for usage in check.markets
+    ]
     return {
         "summary": {
             "products": len(check.products),
+            "basicMaterials": len(check.markets),
+            # 옛 이름. 프론트엔드가 basicMaterials로 옮긴 뒤 지운다(아래 markets·marketId도 같다).
             "markets": len(check.markets),
             "results": check.results,
             "errors": severities["error"],
@@ -82,10 +88,8 @@ def present_catalog_check(check):
             {"id": product.id, "name": product.name, "status": product.status, "resultId": product.result_id}
             for product in check.products
         ],
-        "markets": [
-            {"id": market.id, "name": market.name, "price": market.price, "usedBy": list(market.used_by)}
-            for market in check.markets
-        ],
+        "basicMaterials": basic_materials,
+        "markets": basic_materials,
         "problems": [
             {
                 "code": problem.code,
@@ -93,6 +97,7 @@ def present_catalog_check(check):
                 "productId": problem.product_id,
                 "productName": problem.product_name,
                 "material": problem.material,
+                "basicMaterialId": problem.market_id,
                 "marketId": problem.market_id,
                 "related": list(problem.related),
                 "hint": problem.hint,

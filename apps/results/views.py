@@ -41,7 +41,7 @@ class CalculatorView(APIView):
     def post(self, request):
         serializer = CalculatorInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        prices = {market["name"]: market["price"] for market in serializer.validated_data["markets"]}
+        prices = {material["name"]: material["price"] for material in serializer.validated_data["basicMaterials"]}
         results = [present_result(result, sheet) for result, sheet in services.preview_results(prices)]
         return Response({"results": results}, status=status.HTTP_201_CREATED)
 
