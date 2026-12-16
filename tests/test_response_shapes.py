@@ -116,9 +116,9 @@ def test_delete_product_key_order(client, catalog):
 def test_market_key_order(client, catalog):
     wood_id = BasicMaterial.objects.get(name="나무").id
 
-    assert list(client.get("/basic-material").json()[0]) == ["id", "name", "price", "group"]
+    assert list(client.get("/basic-material").json()[0]) == ["id", "name", "price", "actualPrice", "group"]
     body = client.put("/basic-material", [{"id": wood_id, "price": 11}], format="json").json()
-    assert list(body[0]) == ["id", "name", "price", "group"]
+    assert list(body[0]) == ["id", "name", "price", "actualPrice", "group"]
 
 
 def test_delete_market_key_order(client, catalog):
