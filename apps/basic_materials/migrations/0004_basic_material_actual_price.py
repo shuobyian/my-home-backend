@@ -2,7 +2,7 @@
 
 from django.db import migrations, models
 
-# 유저 거래 참고용 시세표(ireallyhateskywalk.vercel.app '전체 시세표'의 '원래' 가격, 1.0 = 10,000원)를 원으로 바꾼 값.
+# 유저 거래 참고용 시세표(ireallyhateskywalk.vercel.app '전체 시세표'의 '원래' 가격, 1.0 = 10,000골드)를 골드로 바꾼 값.
 # 2026-12-16에 옮겼다. 시세표에 없는 재료는 비워 둔다.
 ACTUAL_PRICES = {
     "밀": 1000,

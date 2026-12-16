@@ -34,7 +34,7 @@ class BasicMaterial(models.Model):
     name = models.CharField(max_length=255, unique=True)
     # 의뢰 게시판 기준 가격(골드). 계산에 쓰는 값이다.
     price = models.IntegerField()
-    # 유저끼리 거래하는 실제 시세(원). 참고용이라 계산에 쓰지 않고, 모르면 비워 둔다.
+    # 유저끼리 거래하는 실제 시세(골드). 참고용이라 계산에 쓰지 않고, 모르면 비워 둔다.
     actual_price = models.IntegerField(null=True, blank=True)
     group = models.CharField(max_length=255, choices=BasicMaterialGroup.choices, default=BasicMaterialGroup.ETC)
 
