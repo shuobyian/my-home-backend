@@ -11,7 +11,7 @@ pytestmark = pytest.mark.django_db
 
 
 def put_markets(client, items):
-    return client.put("/market", items, format="json")
+    return client.put("/basic-material", items, format="json")
 
 
 def test_new_market_requires_name_and_price(client, catalog):
@@ -103,7 +103,7 @@ def test_unknown_market_ids_are_listed_in_request_order_before_other_checks(clie
 def test_delete_markets_accepts_bare_id_list(client, catalog):
     gold = BasicMaterial.objects.create(name="금", price=1000)
 
-    response = client.delete("/market", [gold.id], format="json")
+    response = client.delete("/basic-material", [gold.id], format="json")
 
     assert response.status_code == 200
     assert response.json() == {"deletedIds": [gold.id]}
@@ -118,7 +118,7 @@ def test_delete_markets_accepts_bare_id_list(client, catalog):
     ],
 )
 def test_delete_markets_validation_messages(client, catalog, body, message):
-    response = client.delete("/market", body, format="json")
+    response = client.delete("/basic-material", body, format="json")
 
     assert response.status_code == 400
     assert response.json()["message"] == message
@@ -204,10 +204,7 @@ def test_lock_all_locks_every_market_in_id_order():
     assert query.order_by == ("id",)
 
 
-def test_basic_material_path_serves_same_list_and_saves(client, catalog):
-    assert client.get("/basic-material").json() == client.get("/market").json()
-
-    response = client.put("/basic-material/", [{"name": "돌", "price": 3}], format="json")
-
-    assert response.status_code == 200
-    assert BasicMaterial.objects.filter(name="돌", price=3).exists()
+def test_old_market_path_is_gone(client, catalog):
+    assert client.get("/market").status_code == 404
+    assert client.put("/market", [{"name": "돌", "price": 3}], format="json").status_code == 404
+    assert not BasicMaterial.objects.filter(name="돌").exists()

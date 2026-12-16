@@ -73,7 +73,7 @@ def test_calculator_preview_does_not_save(client, catalog):
     client.post("/result")
     markets = [{"name": "나무", "price": 1}, {"name": "못", "price": 1}, {"name": "천", "price": 1}]
 
-    response = client.post("/result/calculator", {"markets": markets}, format="json")
+    response = client.post("/result/calculator", {"basicMaterials": markets}, format="json")
 
     assert response.status_code == 201
     results = {result["name"]: result for result in response.json()["results"]}
@@ -83,7 +83,7 @@ def test_calculator_preview_does_not_save(client, catalog):
 
 
 def test_calculator_skips_products_without_results(client, catalog):
-    response = client.post("/result/calculator", {"markets": []}, format="json")
+    response = client.post("/result/calculator", {"basicMaterials": []}, format="json")
 
     # 의도적 변경: 예전에는 결과가 없는 물품이 하나라도 있으면 모든 사용자의 계산기가 400
     # ('결과 정보가 없는 물품 (판자) 입니다.')이었다. 이제 그 물품만 목록에서 빠진다.
@@ -94,7 +94,7 @@ def test_calculator_skips_products_without_results(client, catalog):
 def test_calculator_reports_missing_price(client, catalog):
     client.post("/result")
 
-    response = client.post("/result/calculator", {"markets": [{"name": "나무", "price": 1}]}, format="json")
+    response = client.post("/result/calculator", {"basicMaterials": [{"name": "나무", "price": 1}]}, format="json")
 
     assert response.status_code == 400
     assert "시세 정보가 없는 재료" in response.json()["message"]
@@ -104,7 +104,7 @@ def test_update_markets_recalculates_results(client, catalog):
     client.post("/result")
     wood = BasicMaterial.objects.get(name="나무")
 
-    response = client.put("/market", [{"id": wood.id, "name": "나무", "price": 20}], format="json")
+    response = client.put("/basic-material", [{"id": wood.id, "name": "나무", "price": 20}], format="json")
 
     assert response.status_code == 200
     assert response.json() == [{"id": wood.id, "name": "나무", "price": 20, "group": "ETC"}]
@@ -119,7 +119,7 @@ def test_update_markets_ignores_preexisting_problems(client, catalog):
     chair_before = Result.objects.values("id", "names", "counts", "prices", "total_price").get(product=catalog["의자"])
     wood = BasicMaterial.objects.get(name="나무")
 
-    response = client.put("/market", [{"id": wood.id, "price": 999}], format="json")
+    response = client.put("/basic-material", [{"id": wood.id, "price": 999}], format="json")
 
     # 의도적 변경: 예전에는 이미 고장 난 레시피 하나 때문에 시세 수정 전체가 400으로 막혔다.
     # 이제 이번 쓰기가 새로 만든 문제만 거절하고, 고장 난 물품의 결과는 마지막 값으로 둔다.
@@ -132,11 +132,11 @@ def test_update_markets_ignores_preexisting_problems(client, catalog):
 
 
 def test_market_list_and_create(client, catalog):
-    response = client.put("/market", [{"name": "금", "price": 1000}], format="json")
+    response = client.put("/basic-material", [{"name": "금", "price": 1000}], format="json")
 
     assert response.status_code == 200
     assert response.json()[0]["name"] == "금"
-    assert [market["name"] for market in client.get("/market").json()] == ["나무", "못", "천", "금"]
+    assert [market["name"] for market in client.get("/basic-material").json()] == ["나무", "못", "천", "금"]
 
 
 def test_fractional_total_is_rounded_half_up_and_response_uses_material_sum(client, catalog):
@@ -156,7 +156,7 @@ def test_calculator_treats_empty_price_as_zero(client, catalog):
     client.post("/result")
     markets = [{"name": "나무", "price": None}, {"name": "못", "price": 5}, {"name": "천", "price": 7}]
 
-    response = client.post("/result/calculator", {"markets": markets}, format="json")
+    response = client.post("/result/calculator", {"basicMaterials": markets}, format="json")
 
     assert response.status_code == 201
     results = {result["name"]: result for result in response.json()["results"]}
@@ -174,7 +174,7 @@ def test_calculator_treats_empty_price_as_zero(client, catalog):
 def test_calculator_rejects_invalid_prices(client, catalog, markets):
     client.post("/result")
 
-    assert client.post("/result/calculator", {"markets": markets}, format="json").status_code == 400
+    assert client.post("/result/calculator", {"basicMaterials": markets}, format="json").status_code == 400
 
 
 def test_recalculate_command(catalog):
@@ -202,7 +202,7 @@ def test_calculator_preview_has_no_storage_limit(client, catalog):
     client.post("/result")
     markets = [{"name": "나무", "price": 10**12}, {"name": "못", "price": 5}, {"name": "천", "price": 7}]
 
-    response = client.post("/result/calculator", {"markets": markets}, format="json")
+    response = client.post("/result/calculator", {"basicMaterials": markets}, format="json")
 
     assert response.status_code == 201
     results = {result["name"]: result for result in response.json()["results"]}
@@ -238,7 +238,7 @@ def test_list_and_calculator_order_same_level_by_name(client, catalog):
     markets = [{"name": "나무", "price": 1}, {"name": "못", "price": 1}, {"name": "천", "price": 1}]
 
     listed = [result["name"] for result in client.get("/result").json()["content"]]
-    previewed = client.post("/result/calculator", {"markets": markets}, format="json").json()["results"]
+    previewed = client.post("/result/calculator", {"basicMaterials": markets}, format="json").json()["results"]
 
     assert listed == ["가", "나", "판자", "의자", "식탁"]
     assert [result["name"] for result in previewed] == ["가", "나", "판자", "의자", "식탁"]
@@ -248,7 +248,7 @@ def test_calculator_missing_price_message_names_first_failing_product(client, ca
     """정렬 순서(레벨·이름)와 첫 실패 물품에 묶인 문구다. 깨지면 정렬이나 순회가 바뀐 것이다."""
     client.post("/result")
 
-    response = client.post("/result/calculator", {"markets": [{"name": "나무", "price": 1}]}, format="json")
+    response = client.post("/result/calculator", {"basicMaterials": [{"name": "나무", "price": 1}]}, format="json")
 
     assert response.status_code == 400
     assert response.json()["message"] == "시세 정보가 없는 재료가 있습니다. (의자: 천)"
@@ -365,12 +365,10 @@ def test_filter_results_by_series(client, catalog):
     assert [r["name"] for r in both] == ["로얄 노블레스 스툴"]
 
 
-def test_calculator_accepts_new_basic_materials_name(client, catalog):
+def test_calculator_rejects_old_markets_name(client, catalog):
     client.post("/result")
     prices = [{"name": "나무", "price": 1}, {"name": "못", "price": 1}, {"name": "천", "price": 1}]
 
-    new = client.post("/result/calculator", {"basicMaterials": prices}, format="json")
-    old = client.post("/result/calculator", {"markets": prices}, format="json")
+    response = client.post("/result/calculator", {"markets": prices}, format="json")
 
-    assert new.status_code == 201
-    assert new.json() == old.json()
+    assert response.status_code == 400

@@ -58,7 +58,7 @@ def test_read_endpoints_query_count(client, django_assert_num_queries, n):
     with django_assert_num_queries(2):
         client.get("/product")
     with django_assert_num_queries(5):
-        client.post("/result/calculator", {"markets": [{"name": "나무", "price": 1}]}, format="json")
+        client.post("/result/calculator", {"basicMaterials": [{"name": "나무", "price": 1}]}, format="json")
     # 레시피 2 + 시세 1 + 결과 1
     with django_assert_num_queries(4):
         client.get("/catalog/check")
@@ -81,7 +81,7 @@ def test_write_endpoints_query_count_does_not_grow(client):
         counts = []
         for send, status in [
             (lambda: client.post("/result"), 201),
-            (lambda: client.put("/market", [{"id": wood_id, "price": value}], format="json"), 200),
+            (lambda: client.put("/basic-material", [{"id": wood_id, "price": value}], format="json"), 200),
             (
                 lambda: client.post("/product/all", {"products": [upload_row(name) for name in names]}, format="json"),
                 201,
@@ -89,7 +89,7 @@ def test_write_endpoints_query_count_does_not_grow(client):
             (lambda: client.post("/product", upload_row(new_name), format="json"), 201),
             # 판자를 바꾸면 판자를 재료로 쓰는 물품 전부(n개)의 결과가 바뀐다.
             (lambda: client.put("/product", plank, format="json"), 200),
-            (lambda: client.delete("/market", {"ids": [spare_market.id]}, format="json"), 200),
+            (lambda: client.delete("/basic-material", {"ids": [spare_market.id]}, format="json"), 200),
             (lambda: client.delete("/product", [spare_product.id], format="json"), 200),
         ]:
             response, count = measure(send)

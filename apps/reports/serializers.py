@@ -5,8 +5,6 @@ from apps.common.fields import Int32Field
 from apps.reports.changes import resolve_change
 from apps.reports.models import ChangeTarget, Report, ReportChange, ReportKind, ReportStatus
 
-BASIC_MATERIAL = "BASIC_MATERIAL"
-
 # 제보 하나에 담을 수 있는 바꿀 값의 수
 MAX_CHANGES = 20
 
@@ -14,14 +12,10 @@ MAX_CHANGES = 20
 class ReportChangeInputSerializer(serializers.Serializer):
     """바꿀 값 한 줄. value는 그 필드의 바른 값이다 (숫자는 숫자로, 도구·분류는 enum 값으로)."""
 
-    # BASIC_MATERIAL은 MARKET의 새 이름이다. 저장값을 옮기기(데이터 마이그레이션) 전까지는 MARKET으로 저장한다.
-    target = serializers.ChoiceField(choices=[*ChangeTarget.choices, (BASIC_MATERIAL, "기초 재료")])
+    target = serializers.ChoiceField(choices=ChangeTarget.choices)
     targetId = Int32Field(source="target_id")
     field = serializers.CharField(max_length=30)
     value = serializers.JSONField()
-
-    def validate_target(self, value):
-        return ChangeTarget.MARKET if value == BASIC_MATERIAL else value
 
     def validate(self, attrs):
         return resolve_change(attrs["target"], attrs["target_id"], attrs["field"], attrs["value"])

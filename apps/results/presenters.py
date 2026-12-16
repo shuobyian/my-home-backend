@@ -71,14 +71,12 @@ def present_catalog_check(check):
     severities = Counter(problem.severity for problem in check.problems)
     basic_materials = [
         {"id": usage.id, "name": usage.name, "price": usage.price, "usedBy": list(usage.used_by)}
-        for usage in check.markets
+        for usage in check.basic_materials
     ]
     return {
         "summary": {
             "products": len(check.products),
-            "basicMaterials": len(check.markets),
-            # 옛 이름. 프론트엔드가 basicMaterials로 옮긴 뒤 지운다(아래 markets·marketId도 같다).
-            "markets": len(check.markets),
+            "basicMaterials": len(check.basic_materials),
             "results": check.results,
             "errors": severities["error"],
             "warnings": severities["warning"],
@@ -89,7 +87,6 @@ def present_catalog_check(check):
             for product in check.products
         ],
         "basicMaterials": basic_materials,
-        "markets": basic_materials,
         "problems": [
             {
                 "code": problem.code,
@@ -97,8 +94,7 @@ def present_catalog_check(check):
                 "productId": problem.product_id,
                 "productName": problem.product_name,
                 "material": problem.material,
-                "basicMaterialId": problem.market_id,
-                "marketId": problem.market_id,
+                "basicMaterialId": problem.basic_material_id,
                 "related": list(problem.related),
                 "hint": problem.hint,
                 "message": problem.message,

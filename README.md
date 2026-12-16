@@ -17,7 +17,7 @@ apps/common/            공통 (Nest 호환 에러 형식, 쿼리 파싱, 숫자
 apps/accounts/          회원(user), 닉네임 인증 사진(nickname_photo), 로그인 토큰 — /auth
 apps/products/          물품(product), 재료(material) — /product
   recipes.py            레시피 읽기 (전체 레시피와 물품 id를 쿼리 2번으로 계산기 입력 형태로 읽는다)
-apps/basic_materials/   기초 재료와 시세(basic_material, 앱 label은 markets) — /market
+apps/basic_materials/   기초 재료와 시세(basic_material, 앱 label은 markets) — /basic-material
 apps/results/           계산 결과(result) — /result, 데이터 점검 — /catalog/check
   calculator.py         핵심 계산 로직 (DB와 무관한 순수 모듈)
   diagnosis.py          카탈로그 진단 (차단 문제를 한 번에 모두 찾는 순수 모듈)
@@ -113,7 +113,7 @@ pg_restore --no-owner --no-acl -d "postgresql://<user>:<password>@<host>/<databa
 
 ### 0. 전환 전 점검 (기존 DB에서 실행)
 
-레시피가 깨진 물품이 있어도 전환 후 시세 수정(PUT /market)이나 다른 쓰기는 막히지 않는다. 다만 그 물품과,
+레시피가 깨진 물품이 있어도 전환 후 시세 수정(PUT /basic-material)이나 다른 쓰기는 막히지 않는다. 다만 그 물품과,
 그 물품을 하위 물품으로 쓰는 물품은 결과를 다시 계산할 수 없다. 이미 저장된 결과는 지우지 않으므로 마지막 값 그대로
 결과 목록(GET /result)에 남고(낡은 가격이라는 표시는 없다), 계산기(POST /result/calculator)에서만 빠진다.
 결과가 없던 물품은 결과 목록에도 나오지 않는다. 아래 쿼리로 미리 찾아 두고,
@@ -232,7 +232,7 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
   | target | id | field |
   | --- | --- | --- |
   | `EXPERIENCE` 레벨 경험치 | `GET /experience`의 `id` | `amount` |
-  | `MARKET` 시세 | `GET /market`의 `id` | `name`, `price`, `group` |
+  | `BASIC_MATERIAL` 기초 재료 | `GET /basic-material`의 `id` | `name`, `price`, `group` |
   | `PRODUCT` 물품 | `GET /product`의 `id` | `name`, `level`, `craftingPrice`, `tool`, `category` |
   | `MATERIAL` 물품 재료 | `GET /product`의 `materials[].id` | `name`, `count` |
 
@@ -268,20 +268,20 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 | GET | `/auth/users?page&size&verification` | 회원(관리자 제외) 목록(최근 가입 순) `{totalElements, content: [{id, username, nickname, verification, rejectReason, photoUploadedAt}]}` (관리자) |
 | GET | `/auth/users/<id>/photo` | 심사할 인증 사진 `{photo: data URL}`, 없으면 404 (관리자) |
 | PATCH | `/auth/users/<id>` | `{verification: APPROVED\|REJECTED, nickname, rejectReason?}` 승인·반려, 사진 삭제 (관리자) |
-| GET | `/inventory` | 내 보유 재료 `[{marketId, name, count}]` (시세 id 순, 개수가 0인 재료는 없음) (인증 회원) |
-| PUT | `/inventory` | `[{marketId, count}]` 보낸 시세의 보유 개수만 저장(0이면 삭제), 저장 뒤 전체 보유 재료. 없는 시세·중복 시세는 400 (인증 회원) |
+| GET | `/inventory` | 내 보유 재료 `[{basicMaterialId, name, count}]` (시세 id 순, 개수가 0인 재료는 없음) (인증 회원) |
+| PUT | `/inventory` | `[{basicMaterialId, count}]` 보낸 시세의 보유 개수만 저장(0이면 삭제), 저장 뒤 전체 보유 재료. 없는 시세·중복 시세는 400 (인증 회원) |
 | GET | `/product?page&size&name` | 물품 목록 (재료 포함) `{totalElements, content}` |
 | POST | `/product` | 물품 추가 (재료 포함), 결과도 생성 (관리자) |
 | POST | `/product/all` | `{products: [...]}` 일괄 추가 (이미 있는 물품은 건너뜀), 새 물품 전부의 결과도 생성 (관리자) |
 | PUT | `/product` | 물품 수정 (보낸 필드만 수정, 재료는 통째로 교체), 이 물품과 상위 물품의 결과도 갱신 (관리자) |
 | DELETE | `/product` | `{ids: [...]}` 또는 `[id, ...]` 삭제 (재료·결과도 함께 삭제) (관리자) |
-| GET | `/market` | 시세 목록 `[{id, name, price, group}]` |
-| PUT | `/market` | `[{id?, name?, price?, group?}]` 시세 수정/추가(새 시세의 group은 없으면 `ETC`) 후 전체 결과 동기화. 이름을 바꾸면 그 이름을 쓰는 기본 재료도 바뀌고, 새 시세로 계산할 수 있게 된 물품의 결과도 생성. 모르는 id는 400 (관리자) |
-| DELETE | `/market` | `{ids: [...]}` 또는 `[id, ...]` 삭제, `{deletedIds}` (재료로 쓰이는 시세는 400, 없는 id는 무시) (관리자) |
+| GET | `/basic-material` | 시세 목록 `[{id, name, price, group}]` |
+| PUT | `/basic-material` | `[{id?, name?, price?, group?}]` 시세 수정/추가(새 시세의 group은 없으면 `ETC`) 후 전체 결과 동기화. 이름을 바꾸면 그 이름을 쓰는 기본 재료도 바뀌고, 새 시세로 계산할 수 있게 된 물품의 결과도 생성. 모르는 id는 400 (관리자) |
+| DELETE | `/basic-material` | `{ids: [...]}` 또는 `[id, ...]` 삭제, `{deletedIds}` (재료로 쓰이는 시세는 400, 없는 id는 무시) (관리자) |
 | POST | `/result` | 전체 동기화 (빠진 결과 생성 + 낡은 결과 제자리 갱신, 계산할 수 없는 물품은 건너뜀). 항상 201, 새로 만든 결과 행만 응답 (관리자) |
 | GET | `/result?page&size&name&count&tool&category` | 결과 목록 (`count`개 제작 기준) |
-| POST | `/result/calculator` | `{markets: [{name, price}]}` 입력 시세로 미리 계산 (저장 안 함, price가 null이면 0원). 결과가 없거나 서버 데이터 문제로 계산할 수 없는 물품은 건너뛰고, 입력에서 DB 시세를 뺀 경우만 400 |
-| GET | `/catalog/check` | 데이터 점검 `{summary, products, markets, problems}` (저장 안 함) (관리자) |
+| POST | `/result/calculator` | `{basicMaterials: [{name, price}]}` 입력 시세로 미리 계산 (저장 안 함, price가 null이면 0원). 결과가 없거나 서버 데이터 문제로 계산할 수 없는 물품은 건너뛰고, 입력에서 DB 시세를 뺀 경우만 400 |
+| GET | `/catalog/check` | 데이터 점검 `{summary, products, basicMaterials, problems}` (저장 안 함) (관리자) |
 | GET | `/experience` | 레벨별 경험치 |
 | GET | `/experience/walnut?presentLevel&presentExperience&objectiveLevel&productionPercent` | 호두나무 수확 횟수와 식물앰플 비용 |
 | GET | `/report?page&size&status&kind` | 제보 목록(최근 것부터, 인증 회원, 관리자는 전체·회원은 자기 제보만) `{totalElements, content: [{id, kind, title, content, status, answer, author: {id, nickname} \| null, changes: [{target, targetId, label, field, before, after}], createdAt, updatedAt}]}` |
@@ -311,7 +311,11 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 로그인(`/product/login` 대신 `/auth/login`)과 쓰기 API의 관리자 토큰을 빼면, 프론트엔드(my-home-frontend)가 쓰는
 정상 요청의 응답 형식은 그대로다. 응답에 키가 추가된 곳만 있다
 (결과 항목의 최상위 `category`, 물품 추가·수정 응답의 `id`/`materials`, 시세 응답의 `group`).
-새 엔드포인트(`DELETE /market`, `GET /catalog/check`)만 새 응답 모양을 쓴다. 에러 응답 형식은 바뀌지 않는다.
+새 엔드포인트(`DELETE /basic-material`, `GET /catalog/check`)만 새 응답 모양을 쓴다. 에러 응답 형식은 바뀌지 않는다.
+
+시세(market)는 기초 재료(basic_material)로 이름을 바꿨다. 주소는 `/market` → `/basic-material`, 필드는
+보유 재료 `marketId` → `basicMaterialId`, 계산기 요청 `markets` → `basicMaterials`, 데이터 점검 `markets` →
+`basicMaterials`, 제보 바꿀 값 대상 `MARKET` → `BASIC_MATERIAL`이다. 옛 이름은 받지 않는다(404·400).
 
 **시세·물품·결과 연결** (`apps/results/sync.py`)
 - 물품 추가·일괄 추가·수정·삭제, 시세 수정·삭제가 성공하면 같은 트랜잭션 안에서 결과도 맞춰진다. 계산할 수 있는 모든 물품에
@@ -321,7 +325,7 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 - 쓰기가 차단 문제를 **새로** 만들면 400이고 전부 취소된다. 차단 문제는 없는 하위 물품, 시세 없는 기본 재료, 순환 참조,
   합계가 정수 컬럼 범위(약 21억)를 넘는 것, 계산할 수 없는 하위 물품을 쓰는 것이다.
   메시지 하나에 모든 문제를 묶어 알린다 (예: `시세 정보가 없는 재료가 있습니다. (새물품: 은, 새물품: 금)`). 문제가 1건이면 기존 문구와 같다.
-- 시세 없는 기본 재료를 쓰는 물품은 이제 저장할 수 없다. 새 재료라면 PUT /market으로 시세를 먼저 추가하고 물품을 저장한다.
+- 시세 없는 기본 재료를 쓰는 물품은 이제 저장할 수 없다. 새 재료라면 PUT /basic-material으로 시세를 먼저 추가하고 물품을 저장한다.
 - 이미 있던 문제(기존 데이터, DB 직접 수정)는 다른 쓰기를 막지 않는다. 그런 물품의 저장된 결과는 지우지 않고 마지막 값으로 두고,
   데이터 점검(GET /catalog/check)에 보인다. 문제가 있는 물품도 새 문제를 만들지 않으면 수정할 수 있다.
 - 레시피는 물품·시세를 이름으로 가리키므로 이름 변경을 따라간다. 물품 이름을 바꾸면 하위 물품 재료(basic=False)가,
@@ -333,7 +337,7 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 - 결과는 DB의 **전체 시세**로 계산하고 names/counts/prices/totalPrice를 모두 갱신한다.
 - 결과 생성(POST /result)은 전체 동기화이고 항상 201이다. 빠진 결과를 만들고 낡은 결과를 고치며, 계산할 수 없는 물품은 건너뛴다.
   응답은 이번에 새로 만든 결과 행만이다 (없으면 `[]`). 기존 '추가할 결과가 없습니다.' 400은 없다.
-- 시세 수정(PUT /market)에 없는 id를 보내면 새 행을 만들지 않고 400이다 (`존재하지 않는 시세입니다. (id: 999)`).
+- 시세 수정(PUT /basic-material)에 없는 id를 보내면 새 행을 만들지 않고 400이다 (`존재하지 않는 시세입니다. (id: 999)`).
 - 계산기(POST /result/calculator) 응답의 `id`는 결과 id다 (기존에는 물품 id로 덮어썼다). 결과는 레벨, 이름 순으로 정렬된다.
   결과가 없는 물품과 서버 데이터 문제로 계산할 수 없는 물품은 목록에서 빠진다 (기존에는 하나만 있어도 모두에게 400).
   입력에서 DB에 있는 시세를 뺀 경우만 400이다.
@@ -355,7 +359,7 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 - 숫자가 아니거나 소수·음수·범위를 넘는 page/size/count, 정수 컬럼 범위를 넘는 숫자, 존재하지 않는 tool/category, 콤마가 들어간 이름.
 - 빈 쿼리 값(`tool=`, `count=`)은 보내지 않은 것으로 본다. 이름 검색의 `%`, `_`는 문자 그대로 검색한다.
 - 계산기 입력에 같은 시세 이름이 두 번 있거나, 가격이 음수·Infinity이거나, price 키가 없으면 400이다 (price가 null이면 0원).
-- 시세 수정(PUT /market)에 price가 null이거나 소수인 항목이 있으면 400이다 (기존에는 500).
+- 시세 수정(PUT /basic-material)에 price가 null이거나 소수인 항목이 있으면 400이다 (기존에는 500).
 - 호두나무 계산: presentLevel 누락·문자, 목표 레벨 ≤ 현재 레벨, 현재 레벨 112(만렙), 경험치 데이터가 없는 레벨,
   현재 경험치가 현재 레벨 경험치 이상(여러 레벨을 계산할 때도), 소수·음수 경험치, 0~10000 밖의 생산 증가율이면 400이다.
   남은 수확 횟수가 0이면 ample의 craftingPrice는 null 대신 0이다.

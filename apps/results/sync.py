@@ -10,7 +10,7 @@ DB 직접 수정)는 다른 쓰기를 막지 않고, 그런 물품의 저장된 
 결과는 지우고 다시 만들지 않고 제자리에서 갱신한다 (id·createdAt 보존, 값이 바뀐 행만 updatedAt 갱신).
 남은 문제는 check_catalog(GET /catalog/check)가 저장하지 않고 모두 보여 준다.
 
-이 모듈은 products.services, markets.services를 import하지 않는다 (그쪽이 이 모듈을 부른다).
+이 모듈은 products.services, basic_materials.services를 import하지 않는다 (그쪽이 이 모듈을 부른다).
 """
 
 from dataclasses import dataclass
@@ -79,7 +79,7 @@ class ProductCheck:
 
 
 @dataclass(frozen=True)
-class MarketUsage:
+class BasicMaterialUsage:
     """시세 하나와, 그 이름을 기본 재료(basic=True)로 직접 쓰는 물품 이름(물품 id 순)."""
 
     id: int
@@ -98,17 +98,20 @@ class CheckProblem:
     product_id: int | None = None
     product_name: str | None = None
     material: str | None = None
-    market_id: int | None = None
+    basic_material_id: int | None = None
     related: tuple[str, ...] = ()
     hint: str | None = None
 
 
 @dataclass(frozen=True)
 class CatalogCheck:
-    """check_catalog() 결과. products는 물품 id 순, markets는 시세 id 순, problems는 CHECK_CODES 기준 정렬이다."""
+    """check_catalog() 결과.
+
+    products는 물품 id 순, basic_materials는 기초 재료 id 순, problems는 CHECK_CODES 기준 정렬이다.
+    """
 
     products: list[ProductCheck]
-    markets: list[MarketUsage]
+    basic_materials: list[BasicMaterialUsage]
     problems: list[CheckProblem]
     results: int  # 저장된 결과 수
 
@@ -185,9 +188,9 @@ def check_catalog():
     물품과 시세, 호두작 계산에 쓰는 물품의 결과 누락(warning), 쓰지 않는 시세(info)를 함께 알린다.
     """
     recipes, product_ids = load_catalog()
-    markets = list(BasicMaterial.objects.order_by("id").values_list("id", "name", "price"))
+    basic_materials = list(BasicMaterial.objects.order_by("id").values_list("id", "name", "price"))
     stored = _stored_results()
-    diagnosis = diagnose(recipes, product_ids, {name: price for _, name, price in markets})
+    diagnosis = diagnose(recipes, product_ids, {name: price for _, name, price in basic_materials})
 
     problems = [_blocking_problem(problem) for problem in diagnosis.problems]
     products = []
@@ -211,12 +214,17 @@ def check_catalog():
         for item in recipe:
             if item.basic:
                 used_by.setdefault(item.name, {})[name] = None
-    for market_id, name, _ in markets:
+    for basic_material_id, name, _ in basic_materials:
         if name in product_ids:
-            conflict = {"product_id": product_ids[name], "product_name": name, "material": name, "market_id": market_id}
+            conflict = {
+                "product_id": product_ids[name],
+                "product_name": name,
+                "material": name,
+                "basic_material_id": basic_material_id,
+            }
             problems.append(_notice(NAME_CONFLICT, name, **conflict))
         if name not in used_by:
-            problems.append(_notice(UNUSED_MARKET, name, material=name, market_id=market_id))
+            problems.append(_notice(UNUSED_MARKET, name, material=name, basic_material_id=basic_material_id))
 
     # 호두나무 계산(GET /experience/walnut)은 이 물품의 결과가 없으면 400이다.
     ample_id = product_ids.get(AMPLE_PRODUCT_NAME)
@@ -227,8 +235,11 @@ def check_catalog():
 
     # 정렬이 안정적이라 같은 물품의 재료 문제는 진단 순서(레시피 순)를 지킨다.
     problems.sort(key=_check_problem_order)
-    usages = [MarketUsage(market_id, name, price, tuple(used_by.get(name, ()))) for market_id, name, price in markets]
-    return CatalogCheck(products=products, markets=usages, problems=problems, results=len(stored))
+    usages = [
+        BasicMaterialUsage(basic_material_id, name, price, tuple(used_by.get(name, ())))
+        for basic_material_id, name, price in basic_materials
+    ]
+    return CatalogCheck(products=products, basic_materials=usages, problems=problems, results=len(stored))
 
 
 def _blocking_problem(problem):
@@ -257,8 +268,8 @@ def _check_problem_order(problem):
         CHECK_CODES.index(problem.code),
         problem.product_id is None,
         problem.product_id or 0,
-        problem.market_id is None,
-        problem.market_id or 0,
+        problem.basic_material_id is None,
+        problem.basic_material_id or 0,
     )
 
 

@@ -186,7 +186,7 @@ def test_preexisting_problem_does_not_block_other_writes(client, catalog):
     assert results_by_name()["의자"] == chair
 
     wood = BasicMaterial.objects.get(name="나무")
-    assert client.put("/market", [{"id": wood.id, "price": 20}], format="json").status_code == 200
+    assert client.put("/basic-material", [{"id": wood.id, "price": 20}], format="json").status_code == 200
     assert results_by_name()["식탁"]["total_price"] == 220
     assert results_by_name()["의자"] == chair
 
@@ -246,7 +246,7 @@ def test_adding_missing_market_while_sub_product_stays_broken_is_allowed(client,
     before = break_plank_and_chair(client, catalog)
 
     # 점검 화면 힌트대로 빠진 시세를 다시 넣는다. 이미 있던 판자 문제로는 거절하지 않는다 (4.3의 6단계).
-    response = client.put("/market", [{"name": "천", "price": 7}], format="json")
+    response = client.put("/basic-material", [{"name": "천", "price": 7}], format="json")
 
     assert response.status_code == 200, response.json()
     assert BasicMaterial.objects.filter(name="천").exists()
@@ -349,7 +349,9 @@ def test_market_price_overflow_rejected_and_new_market_rolled_back(client, catal
     before = results_by_name()
     wood = BasicMaterial.objects.get(name="나무")
 
-    response = client.put("/market", [{"id": wood.id, "price": 2**31 - 1}, {"name": "금", "price": 1}], format="json")
+    response = client.put(
+        "/basic-material", [{"id": wood.id, "price": 2**31 - 1}, {"name": "금", "price": 1}], format="json"
+    )
 
     assert response.status_code == 400
     assert response.json()["message"] == "합계 금액이 너무 커서 저장할 수 없습니다. (판자, 식탁, 의자)"
@@ -367,7 +369,7 @@ def test_rename_market_propagates_to_basic_materials_and_results(client, catalog
     crate = make_product("나무상자", [("나무", False, 2)])
     wood = BasicMaterial.objects.get(name="나무")
 
-    response = client.put("/market", [{"id": wood.id, "name": "원목"}], format="json")
+    response = client.put("/basic-material", [{"id": wood.id, "name": "원목"}], format="json")
 
     assert response.status_code == 200
     assert response.json() == [{"id": wood.id, "name": "원목", "price": 10, "group": "ETC"}]
@@ -384,7 +386,7 @@ def test_rename_market_propagates_to_basic_materials_and_results(client, catalog
     # 맞바꾸기는 시세 이름 unique 제약에 걸려 기존 메시지로 거절하고, 재료도 바꾸지 않는다.
     nail = BasicMaterial.objects.get(name="못")
     swap = [{"id": wood.id, "name": "못"}, {"id": nail.id, "name": "원목"}]
-    response = client.put("/market", swap, format="json")
+    response = client.put("/basic-material", swap, format="json")
     assert response.status_code == 400
     assert response.json()["message"] == "이미 존재하는 시세 이름입니다."
     assert list(catalog["판자"].materials.values_list("name", flat=True)) == ["원목"]
@@ -395,7 +397,7 @@ def test_rename_market_and_add_old_name_in_same_request(client, catalog):
     wood = BasicMaterial.objects.get(name="나무")
 
     items = [{"id": wood.id, "name": "원목"}, {"name": "나무", "price": 1}]
-    response = client.put("/market", items, format="json")
+    response = client.put("/basic-material", items, format="json")
 
     # 재료는 요청 전 이름 기준으로 따라가므로 원목(10원)을 쓰고, 새 시세 나무(1원)는 쓰는 물품이 없다.
     assert response.status_code == 200
@@ -410,7 +412,7 @@ def test_new_market_creates_results_of_now_computable_products(client, catalog):
     silver = make_product("은세공", [("은", True, 2)])
     assert client.post("/result").json() == []
 
-    response = client.put("/market", [{"name": "은", "price": 50}], format="json")
+    response = client.put("/basic-material", [{"name": "은", "price": 50}], format="json")
 
     assert response.status_code == 200
     assert Result.objects.get(product=silver).total_price == 100
@@ -421,7 +423,7 @@ def test_delete_unused_market(client, catalog):
     before = results_by_name()
     gold = BasicMaterial.objects.create(name="금", price=1000)
 
-    response = client.delete("/market", {"ids": [gold.id]}, format="json")
+    response = client.delete("/basic-material", {"ids": [gold.id]}, format="json")
 
     assert response.status_code == 200
     assert response.json() == {"deletedIds": [gold.id]}
@@ -434,7 +436,7 @@ def test_delete_used_market_rejected_with_sorted_pairs(client, catalog):
     gold = BasicMaterial.objects.create(name="금", price=1000)
     ids = [BasicMaterial.objects.get(name=name).id for name in ["천", "못", "나무"]] + [gold.id]
 
-    response = client.delete("/market", {"ids": ids}, format="json")
+    response = client.delete("/basic-material", {"ids": ids}, format="json")
 
     assert response.status_code == 400
     # '물품명: 시세명'을 물품명 → 시세명 순으로, 중복 없이 적는다.
@@ -448,11 +450,11 @@ def test_delete_used_market_rejected_with_sorted_pairs(client, catalog):
 def test_delete_unknown_ids_ignored(client, catalog):
     gold = BasicMaterial.objects.create(name="금", price=1000)
 
-    response = client.delete("/market", {"ids": [999, gold.id, gold.id]}, format="json")
+    response = client.delete("/basic-material", {"ids": [999, gold.id, gold.id]}, format="json")
 
     assert response.status_code == 200
     assert response.json() == {"deletedIds": [gold.id]}
-    empty = client.delete("/market", {"ids": []}, format="json")
+    empty = client.delete("/basic-material", {"ids": []}, format="json")
     assert empty.status_code == 200
     assert empty.json() == {"deletedIds": []}
     assert BasicMaterial.objects.count() == 3
@@ -494,7 +496,7 @@ def test_calculator_skips_products_without_results_or_broken(client, catalog):
     catalog["의자"].materials.filter(name="천").update(name="은")
     catalog["식탁"].materials.filter(name="판자").update(name="없는물품")
 
-    response = client.post("/result/calculator", {"markets": ALL_PRICES}, format="json")
+    response = client.post("/result/calculator", {"basicMaterials": ALL_PRICES}, format="json")
 
     assert response.status_code == 201
     assert [(row["name"], row["totalPrice"]) for row in response.json()["results"]] == [("판자", 3)]
@@ -506,7 +508,7 @@ def test_calculator_rejects_input_missing_db_market(client, catalog):
     catalog["의자"].materials.filter(name="천").update(name="은")
     markets = [market for market in ALL_PRICES if market["name"] != "못"]
 
-    response = client.post("/result/calculator", {"markets": markets}, format="json")
+    response = client.post("/result/calculator", {"basicMaterials": markets}, format="json")
 
     assert response.status_code == 400
     assert response.json()["message"] == "시세 정보가 없는 재료가 있습니다. (식탁: 못)"

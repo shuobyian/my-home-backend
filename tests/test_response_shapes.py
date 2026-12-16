@@ -31,8 +31,8 @@ PRESENTED_KEYS = [
     "materials",
 ]
 PRESENTED_PRODUCT_KEYS = ["id", "name", "level", "craftingPrice", "craftingCurrency", "tool", "category", "materials"]
-CHECK_KEYS = ["summary", "products", "basicMaterials", "markets", "problems"]
-CHECK_SUMMARY_KEYS = ["products", "basicMaterials", "markets", "results", "errors", "warnings", "infos"]
+CHECK_KEYS = ["summary", "products", "basicMaterials", "problems"]
+CHECK_SUMMARY_KEYS = ["products", "basicMaterials", "results", "errors", "warnings", "infos"]
 CHECK_PRODUCT_KEYS = ["id", "name", "status", "resultId"]
 CHECK_MARKET_KEYS = ["id", "name", "price", "usedBy"]
 PROBLEM_KEYS = [
@@ -42,7 +42,6 @@ PROBLEM_KEYS = [
     "productName",
     "material",
     "basicMaterialId",
-    "marketId",
     "related",
     "hint",
     "message",
@@ -117,15 +116,15 @@ def test_delete_product_key_order(client, catalog):
 def test_market_key_order(client, catalog):
     wood_id = BasicMaterial.objects.get(name="나무").id
 
-    assert list(client.get("/market").json()[0]) == ["id", "name", "price", "group"]
-    body = client.put("/market", [{"id": wood_id, "price": 11}], format="json").json()
+    assert list(client.get("/basic-material").json()[0]) == ["id", "name", "price", "group"]
+    body = client.put("/basic-material", [{"id": wood_id, "price": 11}], format="json").json()
     assert list(body[0]) == ["id", "name", "price", "group"]
 
 
 def test_delete_market_key_order(client, catalog):
     gold = BasicMaterial.objects.create(name="금", price=1000)
 
-    body = client.delete("/market", {"ids": [gold.id]}, format="json").json()
+    body = client.delete("/basic-material", {"ids": [gold.id]}, format="json").json()
 
     assert list(body) == ["deletedIds"]
 
@@ -140,8 +139,8 @@ def test_catalog_check_key_order(client, catalog):
     assert list(body["summary"]) == CHECK_SUMMARY_KEYS
     assert body["products"]
     assert all(list(product) == CHECK_PRODUCT_KEYS for product in body["products"])
-    assert body["markets"]
-    assert all(list(market) == CHECK_MARKET_KEYS for market in body["markets"])
+    assert body["basicMaterials"]
+    assert all(list(material) == CHECK_MARKET_KEYS for material in body["basicMaterials"])
     assert {problem["code"] for problem in body["problems"]} == {
         "MISSING_RESULT",
         "REQUIRED_PRODUCT_MISSING",
@@ -170,7 +169,7 @@ def test_calculator_key_order(client, catalog):
     # 기본 재료를 하나라도 빼면 400 에러 본문이 오므로 나무·못·천을 모두 넣는다.
     markets = [{"name": "나무", "price": 1}, {"name": "못", "price": 1}, {"name": "천", "price": 1}]
 
-    body = client.post("/result/calculator", {"markets": markets}, format="json").json()
+    body = client.post("/result/calculator", {"basicMaterials": markets}, format="json").json()
 
     assert list(body) == ["results"]
     assert_presented(body["results"][0])

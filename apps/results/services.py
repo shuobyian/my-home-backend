@@ -27,13 +27,13 @@ def preview_results(prices):
     사용자가 입력에서 DB에 있는 시세를 뺀 경우만 400이다.
     """
     calculator = CraftingCalculator(load_recipes(), prices)
-    db_markets = set(BasicMaterial.objects.values_list("name", flat=True))
+    db_basic_materials = set(BasicMaterial.objects.values_list("name", flat=True))
     rows = []
     for result in Result.objects.with_product().in_display_order():
         try:
             sheet = calculator.calculate(result.product.name)
         except MissingPriceError as error:
-            if error.material in db_markets:
+            if error.material in db_basic_materials:
                 raise BadRequest(str(error)) from None  # 사용자가 입력에서 뺀 시세
             continue  # 서버에도 없는 시세 (데이터 점검에 보인다)
         except RecipeError:

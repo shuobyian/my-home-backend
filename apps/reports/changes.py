@@ -1,6 +1,6 @@
 """제보의 바꿀 값: 대상마다 현재 값을 읽는 방법과 바꿀 수 있는 값(필드)·검증.
 
-필드 이름과 값의 모양은 각 API 응답(GET /experience, /market, /product)과 같다.
+필드 이름과 값의 모양은 각 API 응답(GET /experience, /basic-material, /product)과 같다.
 대상이나 필드를 더하면 프론트엔드(my-home-frontend src/domain/report.ts)의 목록도 함께 고친다.
 """
 
@@ -30,7 +30,7 @@ def _experience(pk):
     return f"{row.level}레벨", {"amount": row.amount}
 
 
-def _market(pk):
+def _basic_material(pk):
     row = BasicMaterial.objects.filter(pk=pk).first()
     if row is None:
         return None
@@ -64,8 +64,8 @@ def _material(pk):
 # 검증 필드는 요청마다 새로 만든다 (DRF 필드는 상태를 가진다).
 TARGETS = {
     ChangeTarget.EXPERIENCE: (_experience, {"amount": partial(Int32Field, min_value=0)}),
-    ChangeTarget.MARKET: (
-        _market,
+    ChangeTarget.BASIC_MATERIAL: (
+        _basic_material,
         {
             "name": CsvSafeNameField,
             "price": partial(Int32Field, min_value=0),
