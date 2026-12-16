@@ -202,3 +202,12 @@ def test_lock_all_locks_every_market_in_id_order():
 
     assert query.select_for_update is True
     assert query.order_by == ("id",)
+
+
+def test_basic_material_path_serves_same_list_and_saves(client, catalog):
+    assert client.get("/basic-material").json() == client.get("/market").json()
+
+    response = client.put("/basic-material/", [{"name": "돌", "price": 3}], format="json")
+
+    assert response.status_code == 200
+    assert BasicMaterial.objects.filter(name="돌", price=3).exists()

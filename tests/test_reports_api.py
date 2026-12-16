@@ -239,3 +239,12 @@ def test_report_keeps_snapshot_after_data_changes(experiences):
 
     change = member_client("관리자", is_staff=True).get(f"/report/{created['id']}").json()["changes"][0]
     assert (change["label"], change["before"], change["after"]) == ("90레벨", 190000, 10000000)
+
+
+def test_basic_material_target_is_saved_as_market_for_now(catalog):
+    wood = BasicMaterial.objects.get(name="나무").pk
+
+    body = write_report(member_client(), {"target": "BASIC_MATERIAL", "targetId": wood, "field": "price", "value": 12})
+
+    # 저장값을 옮기기 전까지는 옛 프론트엔드도 읽을 수 있도록 MARKET으로 저장한다.
+    assert [(c["target"], c["label"], c["before"], c["after"]) for c in body["changes"]] == [("MARKET", "나무", 10, 12)]

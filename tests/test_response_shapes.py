@@ -31,11 +31,22 @@ PRESENTED_KEYS = [
     "materials",
 ]
 PRESENTED_PRODUCT_KEYS = ["id", "name", "level", "craftingPrice", "craftingCurrency", "tool", "category", "materials"]
-CHECK_KEYS = ["summary", "products", "markets", "problems"]
-CHECK_SUMMARY_KEYS = ["products", "markets", "results", "errors", "warnings", "infos"]
+CHECK_KEYS = ["summary", "products", "basicMaterials", "markets", "problems"]
+CHECK_SUMMARY_KEYS = ["products", "basicMaterials", "markets", "results", "errors", "warnings", "infos"]
 CHECK_PRODUCT_KEYS = ["id", "name", "status", "resultId"]
 CHECK_MARKET_KEYS = ["id", "name", "price", "usedBy"]
-PROBLEM_KEYS = ["code", "severity", "productId", "productName", "material", "marketId", "related", "hint", "message"]
+PROBLEM_KEYS = [
+    "code",
+    "severity",
+    "productId",
+    "productName",
+    "material",
+    "basicMaterialId",
+    "marketId",
+    "related",
+    "hint",
+    "message",
+]
 JS_DATETIME = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"
 
 

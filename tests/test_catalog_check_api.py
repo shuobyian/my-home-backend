@@ -19,6 +19,7 @@ def problem(code, severity, message, *, product=None, material=None, market=None
         "productId": product.id if product else None,
         "productName": product.name if product else None,
         "material": material,
+        "basicMaterialId": market.id if market else None,
         "marketId": market.id if market else None,
         "related": list(related),
         "hint": hint,
@@ -168,7 +169,15 @@ def test_check_reports_product_status_and_summary(client, broken):
         {"id": p[name].id, "name": name, "status": status, "resultId": result_ids.get(p[name].id)}
         for name, status in statuses.items()
     ]
-    assert body["summary"] == {"products": 10, "markets": 5, "results": 3, "errors": 7, "warnings": 4, "infos": 1}
+    assert body["summary"] == {
+        "products": 10,
+        "basicMaterials": 5,
+        "markets": 5,
+        "results": 3,
+        "errors": 7,
+        "warnings": 4,
+        "infos": 1,
+    }
     # 점검은 저장하지 않는다 (낡은 결과도, 빠진 결과도 그대로다).
     assert list(Result.objects.order_by("id").values_list("id", "names", "counts", "prices", "total_price")) == stored
 
@@ -213,7 +222,15 @@ def test_check_after_sync_with_ample_leaves_only_info(client, catalog, ample):
 
     assert {product["status"] for product in body["products"]} == {"ok"}
     assert [(item["code"], item["material"]) for item in body["problems"]] == [("UNUSED_MARKET", "금")]
-    assert body["summary"] == {"products": 4, "markets": 5, "results": 4, "errors": 0, "warnings": 0, "infos": 1}
+    assert body["summary"] == {
+        "products": 4,
+        "basicMaterials": 5,
+        "markets": 5,
+        "results": 4,
+        "errors": 0,
+        "warnings": 0,
+        "infos": 1,
+    }
 
 
 def test_required_product_without_result_points_to_product(client, catalog):

@@ -363,3 +363,14 @@ def test_filter_results_by_series(client, catalog):
     # 물품명 검색과 함께 쓴다
     both = client.get("/result", {"series": "노블레스", "name": "스툴"}).json()["content"]
     assert [r["name"] for r in both] == ["로얄 노블레스 스툴"]
+
+
+def test_calculator_accepts_new_basic_materials_name(client, catalog):
+    client.post("/result")
+    prices = [{"name": "나무", "price": 1}, {"name": "못", "price": 1}, {"name": "천", "price": 1}]
+
+    new = client.post("/result/calculator", {"basicMaterials": prices}, format="json")
+    old = client.post("/result/calculator", {"markets": prices}, format="json")
+
+    assert new.status_code == 201
+    assert new.json() == old.json()
