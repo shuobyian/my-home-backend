@@ -4,7 +4,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from apps.markets.models import Market
+from apps.basic_materials.models import BasicMaterial
 from apps.products.models import Product
 from apps.products.recipes import load_catalog, load_recipes
 from tests.factories import make_product
@@ -17,7 +17,7 @@ SIZES = [3, 30]
 
 
 def setup_base():
-    Market.objects.create(name="나무", price=1)
+    BasicMaterial.objects.create(name="나무", price=1)
     make_product("판자", [("나무", True, 1)])
 
 
@@ -76,7 +76,7 @@ def test_write_endpoints_query_count_does_not_grow(client):
     def measure_writes(wood_id, plank_id, value, names, new_name):
         plank = {"id": plank_id, "materials": [{"name": "나무", "basic": True, "count": value}]}
         # 삭제 대상: 아무도 쓰지 않는 시세와, 다른 레시피가 쓰지 않는 물품
-        spare_market = Market.objects.create(name=f"여분{value}", price=1)
+        spare_market = BasicMaterial.objects.create(name=f"여분{value}", price=1)
         spare_product = make_product(f"삭제{value}", [("나무", True, 1)])
         counts = []
         for send, status in [
@@ -99,7 +99,7 @@ def test_write_endpoints_query_count_does_not_grow(client):
 
     setup_base()
     make_products(0, 3)
-    wood_id = Market.objects.get(name="나무").id
+    wood_id = BasicMaterial.objects.get(name="나무").id
     plank_id = Product.objects.get(name="판자").id
     first = measure_writes(wood_id, plank_id, 2, [f"업로드{i:03d}" for i in range(3)], "단건1")
 

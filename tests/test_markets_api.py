@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from apps.markets.models import Market
+from apps.basic_materials.models import BasicMaterial
 from apps.results.models import Result
 from tests.factories import make_product
 
@@ -19,7 +19,7 @@ def test_new_market_requires_name_and_price(client, catalog):
 
     assert response.status_code == 400
     assert response.json()["message"] == "새 시세에는 name과 price가 필요합니다."
-    assert Market.objects.count() == 3
+    assert BasicMaterial.objects.count() == 3
 
 
 def test_duplicate_market_name_on_create_is_rejected(client, catalog):
@@ -30,7 +30,7 @@ def test_duplicate_market_name_on_create_is_rejected(client, catalog):
 
 
 def test_rename_market_to_existing_name_is_rejected(client, catalog):
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     response = put_markets(client, [{"id": wood.id, "name": "못"}])
 
@@ -62,12 +62,12 @@ def test_new_market_group_defaults_to_etc(client, catalog):
 
     assert response.status_code == 200
     assert [market["group"] for market in response.json()] == ["ETC", "CROP"]
-    saved = dict(Market.objects.filter(name__in=["금", "밀"]).values_list("name", "group"))
+    saved = dict(BasicMaterial.objects.filter(name__in=["금", "밀"]).values_list("name", "group"))
     assert saved == {"금": "ETC", "밀": "CROP"}
 
 
 def test_update_market_group_only_keeps_name_and_price(client, catalog):
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     response = put_markets(client, [{"id": wood.id, "group": "TIMBER"}])
 
@@ -84,11 +84,11 @@ def test_unknown_market_id_is_rejected(client, catalog):
 
     assert response.status_code == 400
     assert response.json()["message"] == "존재하지 않는 시세입니다. (id: 999)"
-    assert not Market.objects.filter(name="금").exists()
+    assert not BasicMaterial.objects.filter(name="금").exists()
 
 
 def test_unknown_market_ids_are_listed_in_request_order_before_other_checks(client, catalog):
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
     items = [{"price": 1}, {"id": 999, "price": 1}, {"id": wood.id, "price": 2}, {"id": 998}, {"id": 999}]
 
     response = put_markets(client, items)
@@ -101,13 +101,13 @@ def test_unknown_market_ids_are_listed_in_request_order_before_other_checks(clie
 
 
 def test_delete_markets_accepts_bare_id_list(client, catalog):
-    gold = Market.objects.create(name="금", price=1000)
+    gold = BasicMaterial.objects.create(name="금", price=1000)
 
     response = client.delete("/market", [gold.id], format="json")
 
     assert response.status_code == 200
     assert response.json() == {"deletedIds": [gold.id]}
-    assert not Market.objects.filter(pk=gold.id).exists()
+    assert not BasicMaterial.objects.filter(pk=gold.id).exists()
 
 
 @pytest.mark.parametrize(
@@ -125,7 +125,7 @@ def test_delete_markets_validation_messages(client, catalog, body, message):
 
 
 def test_update_markets_response_keeps_request_order(client, catalog):
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     response = put_markets(client, [{"name": "은", "price": 2}, {"id": wood.id, "price": 3}])
 
@@ -140,7 +140,7 @@ def test_update_markets_creates_missing_computable_results(client, catalog):
     # '은'은 시세가 없는 재료다.
     extra = make_product("은세공", [("은", True, 1)])
     stand = make_product("받침", [("나무", True, 1)])
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     response = put_markets(client, [{"id": wood.id, "price": 20}])
 
@@ -156,7 +156,7 @@ def test_update_markets_touches_updated_at_keeps_created_at(client, catalog):
     past = timezone.now() - timedelta(days=1)
     Result.objects.update(updated_at=past)
     before = dict(Result.objects.values_list("id", "created_at"))
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     response = put_markets(client, [{"id": wood.id, "price": 20}])
 
@@ -171,20 +171,20 @@ def test_update_markets_touches_updated_at_keeps_created_at(client, catalog):
 def test_update_markets_with_preexisting_problem_keeps_new_market(client, catalog):
     client.post("/result")
     # 의자가 쓰는 천 시세를 DB에서 지웠다 (이미 있던 문제).
-    Market.objects.filter(name="천").delete()
+    BasicMaterial.objects.filter(name="천").delete()
 
     response = put_markets(client, [{"name": "금", "price": 1}])
 
     # 의도적 변경: 예전에는 이미 있던 문제 때문에 400이고 금도 저장되지 않았다.
     # 이제 이번 쓰기가 새로 만든 문제만 거절한다. 새로 생긴 문제로 롤백되는 경로는 test_catalog_sync에서 본다.
     assert response.status_code == 200
-    assert Market.objects.filter(name="금").exists()
+    assert BasicMaterial.objects.filter(name="금").exists()
 
 
 def test_empty_market_update_still_recalculates(client, catalog):
     client.post("/result")
-    Market.objects.filter(name="천").delete()
-    Market.objects.filter(name="나무").update(price=20)
+    BasicMaterial.objects.filter(name="천").delete()
+    BasicMaterial.objects.filter(name="나무").update(price=20)
     chair = Result.objects.values("names", "counts", "prices", "total_price").get(product=catalog["의자"])
 
     # 현재 동작 고정. 빈 목록도 결과 동기화를 실행한다.
@@ -198,7 +198,7 @@ def test_empty_market_update_still_recalculates(client, catalog):
 
 
 def test_lock_all_locks_every_market_in_id_order():
-    query = Market.objects.lock_all().query
+    query = BasicMaterial.objects.lock_all().query
 
     assert query.select_for_update is True
     assert query.order_by == ("id",)

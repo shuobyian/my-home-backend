@@ -2,8 +2,8 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.basic_materials.models import BasicMaterial
 from apps.inventories.models import InventoryItem
-from apps.markets.models import Market
 
 pytestmark = pytest.mark.django_db
 
@@ -21,8 +21,8 @@ def member_client(username="회원1"):
 def markets(db):
     return {
         market.name: market
-        for market in Market.objects.bulk_create(
-            [Market(name="나무", price=10), Market(name="못", price=5), Market(name="천", price=7)]
+        for market in BasicMaterial.objects.bulk_create(
+            [BasicMaterial(name="나무", price=10), BasicMaterial(name="못", price=5), BasicMaterial(name="천", price=7)]
         )
     }
 

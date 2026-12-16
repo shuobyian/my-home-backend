@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.db import models
 
-from apps.markets.models import Market
+from apps.basic_materials.models import BasicMaterial
 
 
 class InventoryItem(models.Model):
@@ -14,13 +14,15 @@ class InventoryItem(models.Model):
     """
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="inventory_items")
-    market = models.ForeignKey(Market, on_delete=models.CASCADE, related_name="+")
+    basic_material = models.ForeignKey(BasicMaterial, on_delete=models.CASCADE, related_name="+")
     count = models.PositiveIntegerField()
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["user", "market"], name="inventory_item_user_market_unique"),
+            models.UniqueConstraint(
+                fields=["user", "basic_material"], name="inventory_item_user_basic_material_unique"
+            ),
         ]
 
     def __str__(self):
-        return f"{self.user_id}: {self.market_id} × {self.count}"
+        return f"{self.user_id}: {self.basic_material_id} × {self.count}"

@@ -35,7 +35,7 @@ INSTALLED_APPS = [
     "apps.common",
     "apps.accounts",
     "apps.products",
-    "apps.markets",
+    "apps.basic_materials",
     "apps.results",
     "apps.experiences",
     "apps.inventories",

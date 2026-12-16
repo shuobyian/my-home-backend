@@ -1,5 +1,5 @@
+from apps.basic_materials.models import BasicMaterial
 from apps.common.exceptions import BadRequest
-from apps.markets.models import Market
 from apps.products.recipes import load_recipes
 from apps.results.calculator import CraftingCalculator, MissingPriceError, RecipeError
 from apps.results.models import Result
@@ -27,7 +27,7 @@ def preview_results(prices):
     사용자가 입력에서 DB에 있는 시세를 뺀 경우만 400이다.
     """
     calculator = CraftingCalculator(load_recipes(), prices)
-    db_markets = set(Market.objects.values_list("name", flat=True))
+    db_markets = set(BasicMaterial.objects.values_list("name", flat=True))
     rows = []
     for result in Result.objects.with_product().in_display_order():
         try:

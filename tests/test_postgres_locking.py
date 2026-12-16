@@ -18,7 +18,7 @@ from django.db import connection, transaction
 from django.db.transaction import TransactionManagementError
 from django.test.utils import CaptureQueriesContext
 
-from apps.markets.models import Market
+from apps.basic_materials.models import BasicMaterial
 from apps.results.sync import lock_catalog, sync_all_results
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -40,16 +40,16 @@ def positions(sqls, *fragments):
 @postgres_only
 def test_market_update_locks_prices_before_writing(client, catalog):
     assert client.post("/result").status_code == 201
-    wood = Market.objects.get(name="나무")
+    wood = BasicMaterial.objects.get(name="나무")
 
     response, sqls = capture(lambda: client.put("/market", [{"id": wood.id, "price": 20}], format="json"))
 
     assert response.status_code == 200
     # 시세 수정 시작 시의 잠금(begin_catalog_change)과 결과 동기화 전 재잠금(finish_catalog_change), 두 번이다.
     # 하나만 있어도 통과하게 쓰면 앞쪽 잠금이 빠져도 잡지 못한다.
-    locks = positions(sqls, 'FROM "market"', "FOR UPDATE")
+    locks = positions(sqls, 'FROM "basic_material"', "FOR UPDATE")
     assert len(locks) == 2
-    writes = positions(sqls, 'UPDATE "market"') + positions(sqls, 'INSERT INTO "market"')
+    writes = positions(sqls, 'UPDATE "basic_material"') + positions(sqls, 'INSERT INTO "basic_material"')
     assert writes
     assert locks[0] < min(writes)
 
@@ -59,9 +59,10 @@ def test_result_creation_locks_prices_before_reading_them(client, catalog):
     response, sqls = capture(lambda: client.post("/result"))
 
     assert response.status_code == 201
-    locks = positions(sqls, 'FROM "market"', "FOR UPDATE")
-    # 시세 조회(sync._load). Postgres에서는 SELECT "market"."name" AS "name", "market"."price" AS "price" 꼴이다.
-    price_reads = positions(sqls, 'SELECT "market"."name"', '"market"."price"', 'FROM "market"')
+    locks = positions(sqls, 'FROM "basic_material"', "FOR UPDATE")
+    # 시세 조회(sync._load). Postgres에서는
+    # SELECT "basic_material"."name" AS "name", "basic_material"."price" AS "price" 꼴이다.
+    price_reads = positions(sqls, 'SELECT "basic_material"."name"', '"basic_material"."price"', 'FROM "basic_material"')
     inserts = positions(sqls, 'INSERT INTO "result"')
     assert locks
     assert price_reads
@@ -111,12 +112,12 @@ def test_product_writes_lock_rows(client, catalog, send):
 def test_sync_all_results_opens_its_own_transaction(client, catalog):
     # 결과 행이 없거나 값이 그대로면 bulk_update가 UPDATE를 내지 않으므로, 결과를 만든 뒤 시세를 바꿔 둔다.
     assert client.post("/result").status_code == 201
-    Market.objects.filter(name="나무").update(price=20)
+    BasicMaterial.objects.filter(name="나무").update(price=20)
 
     _, sqls = capture(sync_all_results)
 
-    locks = positions(sqls, 'FROM "market"', "FOR UPDATE")
-    price_reads = positions(sqls, 'SELECT "market"."name"', '"market"."price"', 'FROM "market"')
+    locks = positions(sqls, 'FROM "basic_material"', "FOR UPDATE")
+    price_reads = positions(sqls, 'SELECT "basic_material"."name"', '"basic_material"."price"', 'FROM "basic_material"')
     writes = positions(sqls, 'UPDATE "result"')
     assert locks
     assert price_reads
@@ -170,12 +171,12 @@ def delete_market(client, targets):
 )
 def test_catalog_writes_take_market_lock_first(client, catalog, send, status):
     assert client.post("/result").status_code == 201
-    targets = {**catalog, "금": Market.objects.create(name="금", price=1000)}
+    targets = {**catalog, "금": BasicMaterial.objects.create(name="금", price=1000)}
 
     response, sqls = capture(lambda: send(client, targets))
 
     assert response.status_code == status
-    locks = positions(sqls, 'FROM "market"', "FOR UPDATE")
+    locks = positions(sqls, 'FROM "basic_material"', "FOR UPDATE")
     # SELECT ... FOR UPDATE에도 UPDATE가 들어 있으므로 쓰기는 문장 맨 앞으로 찾는다.
     writes = [index for index, sql in enumerate(sqls) if sql.lstrip().startswith(("INSERT", "UPDATE", "DELETE"))]
     material_reads = positions(sqls, 'FROM "material"')
