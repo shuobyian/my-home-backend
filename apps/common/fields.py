@@ -54,15 +54,3 @@ class CsvSafeNameField(serializers.CharField):
         # 넘긴 리스트를 바꾸지 않도록 새로 만든다. 콤마 에러가 길이 에러보다 먼저 나온다.
         kwargs["validators"] = [_validate_csv_safe_name, *kwargs.get("validators", ())]
         super().__init__(**kwargs)
-
-
-def accept_old_key(data, old, new):
-    """요청 본문의 옛 키(old)를 새 키(new)로 옮긴다. 둘 다 있으면 새 키를 쓴다.
-
-    시세 → 기초 재료 이름 바꾸기 동안 옛 프론트엔드가 보내는 이름(marketId, markets)도 받으려고 쓴다.
-    dict가 아니면 그대로 돌려줘서 시리얼라이저가 평소처럼 형식 오류를 낸다.
-    """
-    if isinstance(data, dict) and old in data and new not in data:
-        data = {**data, new: data[old]}
-        del data[old]
-    return data

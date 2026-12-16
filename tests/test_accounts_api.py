@@ -405,8 +405,8 @@ WRITE_REQUESTS = [
     ("put", "/product", {}),
     ("delete", "/product", {"ids": [1]}),
     ("post", "/product/all", {"products": []}),
-    ("put", "/market", []),
-    ("delete", "/market", {"ids": [1]}),
+    ("put", "/basic-material", []),
+    ("delete", "/basic-material", {"ids": [1]}),
     ("post", "/result", None),
     ("get", "/catalog/check", None),
 ]
@@ -439,7 +439,7 @@ def test_admin_can_write_with_login_token(catalog):
     # createsuperuser로 만든 관리자의 닉네임은 '관리자'다.
     assert response.json()["user"]["nickname"] == "관리자"
     assert admin.post("/result").status_code == 201
-    assert admin.put("/market", [{"name": "새재료", "price": 3}], format="json").status_code == 200
+    assert admin.put("/basic-material", [{"name": "새재료", "price": 3}], format="json").status_code == 200
     assert admin.get("/catalog/check").status_code == 200
 
 
@@ -448,11 +448,11 @@ def test_public_api_does_not_need_login(catalog, experiences):
     client = APIClient()
 
     assert client.get("/product").status_code == 200
-    assert client.get("/market").status_code == 200
+    assert client.get("/basic-material").status_code == 200
     assert client.get("/result").status_code == 200
     assert client.get("/experience").status_code == 200
     markets = [{"name": name, "price": 1} for name in ["나무", "못", "천"]]
-    assert client.post("/result/calculator", {"markets": markets}, format="json").status_code == 201
+    assert client.post("/result/calculator", {"basicMaterials": markets}, format="json").status_code == 201
 
 
 def test_old_shared_password_login_is_gone():

@@ -20,7 +20,6 @@ def problem(code, severity, message, *, product=None, material=None, market=None
         "productName": product.name if product else None,
         "material": material,
         "basicMaterialId": market.id if market else None,
-        "marketId": market.id if market else None,
         "related": list(related),
         "hint": hint,
         "message": message,
@@ -172,7 +171,6 @@ def test_check_reports_product_status_and_summary(client, broken):
     assert body["summary"] == {
         "products": 10,
         "basicMaterials": 5,
-        "markets": 5,
         "results": 3,
         "errors": 7,
         "warnings": 4,
@@ -188,7 +186,7 @@ def test_check_lists_market_usage(client, broken):
     body = client.get("/catalog/check").json()
 
     # 하위 물품(basic=False)으로 쓴 '못'(불량품)이나 시세가 없는 '판자'(책상)는 사용처가 아니다.
-    assert body["markets"] == [
+    assert body["basicMaterials"] == [
         {"id": m["나무"].id, "name": "나무", "price": 10, "usedBy": ["판자", "천"]},
         {"id": m["못"].id, "name": "못", "price": 5, "usedBy": ["식탁"]},
         {"id": m["천"].id, "name": "천", "price": 7, "usedBy": ["의자"]},
@@ -202,7 +200,7 @@ def test_used_by_lists_each_product_once(client, catalog):
 
     body = client.get("/catalog/check").json()
 
-    assert {market["name"]: market["usedBy"] for market in body["markets"]}["천"] == ["의자", "가방"]
+    assert {market["name"]: market["usedBy"] for market in body["basicMaterials"]}["천"] == ["의자", "가방"]
 
 
 def test_check_after_sync_leaves_only_required_product_warning(client, catalog):
@@ -225,7 +223,6 @@ def test_check_after_sync_with_ample_leaves_only_info(client, catalog, ample):
     assert body["summary"] == {
         "products": 4,
         "basicMaterials": 5,
-        "markets": 5,
         "results": 4,
         "errors": 0,
         "warnings": 0,

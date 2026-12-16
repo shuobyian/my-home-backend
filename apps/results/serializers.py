@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.common.dates import js_datetime
-from apps.common.fields import FiniteFloatField, accept_old_key
+from apps.common.fields import FiniteFloatField
 from apps.results.models import Result
 
 
@@ -34,12 +34,9 @@ class BasicMaterialPriceSerializer(serializers.Serializer):
 
 
 class CalculatorInputSerializer(serializers.Serializer):
-    """POST /calculator. 옛 이름 markets도 받는다."""
+    """POST /calculator."""
 
     basicMaterials = BasicMaterialPriceSerializer(many=True)
-
-    def to_internal_value(self, data):
-        return super().to_internal_value(accept_old_key(data, "markets", "basicMaterials"))
 
     def validate_basicMaterials(self, materials):
         names = [material["name"] for material in materials]

@@ -42,7 +42,7 @@ def test_market_update_locks_prices_before_writing(client, catalog):
     assert client.post("/result").status_code == 201
     wood = BasicMaterial.objects.get(name="나무")
 
-    response, sqls = capture(lambda: client.put("/market", [{"id": wood.id, "price": 20}], format="json"))
+    response, sqls = capture(lambda: client.put("/basic-material", [{"id": wood.id, "price": 20}], format="json"))
 
     assert response.status_code == 200
     # 시세 수정 시작 시의 잠금(begin_catalog_change)과 결과 동기화 전 재잠금(finish_catalog_change), 두 번이다.
@@ -154,7 +154,7 @@ def delete_product(client, targets):
 
 
 def delete_market(client, targets):
-    return client.delete("/market", {"ids": [targets["금"].id]}, format="json")  # 쓰는 물품이 없는 시세
+    return client.delete("/basic-material", {"ids": [targets["금"].id]}, format="json")  # 쓰는 물품이 없는 시세
 
 
 @postgres_only

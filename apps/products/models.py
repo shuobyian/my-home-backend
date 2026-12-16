@@ -64,7 +64,7 @@ class Product(models.Model):
 class Material(models.Model):
     """물품 하나를 만드는 데 필요한 재료.
 
-    basic=True면 시세(market)로 사는 기본 재료, False면 다른 물품(product.name)을 뜻한다.
+    basic=True면 기초 재료(basic_material)로 사는 기본 재료, False면 다른 물품(product.name)을 뜻한다.
     """
 
     id = models.AutoField(primary_key=True)

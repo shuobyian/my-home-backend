@@ -5,7 +5,7 @@ from apps.common.exceptions import BadRequest
 from apps.products.models import Material
 from apps.results.sync import begin_catalog_change, finish_catalog_change
 
-# PUT /market으로 바꿀 수 있는 필드. 분류(group)는 화면에서 묶어 보여 주는 데만 쓰여 결과에 영향이 없다.
+# PUT /basic-material으로 바꿀 수 있는 필드. 분류(group)는 화면에서 묶어 보여 주는 데만 쓰여 결과에 영향이 없다.
 EDITABLE_FIELDS = ("name", "price", "group")
 
 
