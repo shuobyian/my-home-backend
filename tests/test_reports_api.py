@@ -61,11 +61,16 @@ def test_member_reports_what_value_should_be(experiences):
     assert (log.username, log.report_id, log.detail) == ("회원1", body["id"], {"title": "90레벨 경험치가 틀려요"})
 
 
-def test_change_can_point_at_market_product_and_material(catalog):
+def test_change_can_point_at_basic_material_product_and_material(catalog):
     plank = catalog["판자"]
     body = write_report(
         member_client(),
-        {"target": "MARKET", "targetId": BasicMaterial.objects.get(name="나무").pk, "field": "price", "value": 12},
+        {
+            "target": "BASIC_MATERIAL",
+            "targetId": BasicMaterial.objects.get(name="나무").pk,
+            "field": "price",
+            "value": 12,
+        },
         {"target": "PRODUCT", "targetId": plank.pk, "field": "tool", "value": "FIRE_PIT"},
         {"target": "MATERIAL", "targetId": Material.objects.get(product=plank).pk, "field": "count", "value": 2.5},
     )
@@ -241,10 +246,10 @@ def test_report_keeps_snapshot_after_data_changes(experiences):
     assert (change["label"], change["before"], change["after"]) == ("90레벨", 190000, 10000000)
 
 
-def test_basic_material_target_is_saved_as_market_for_now(catalog):
+def test_old_market_target_is_rejected(catalog):
     wood = BasicMaterial.objects.get(name="나무").pk
+    body = report_body({"target": "MARKET", "targetId": wood, "field": "price", "value": 12})
 
-    body = write_report(member_client(), {"target": "BASIC_MATERIAL", "targetId": wood, "field": "price", "value": 12})
+    response = member_client().post("/report", body, format="json")
 
-    # 저장값을 옮기기 전까지는 옛 프론트엔드도 읽을 수 있도록 MARKET으로 저장한다.
-    assert [(c["target"], c["label"], c["before"], c["after"]) for c in body["changes"]] == [("MARKET", "나무", 10, 12)]
+    assert response.status_code == 400

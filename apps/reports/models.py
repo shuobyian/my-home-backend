@@ -19,7 +19,7 @@ class ReportStatus(models.TextChoices):
 # 바꿀 값이 가리키는 데이터. 대상마다 바꿀 수 있는 값은 apps/reports/changes.py에 있다.
 class ChangeTarget(models.TextChoices):
     EXPERIENCE = "EXPERIENCE", "레벨 경험치"
-    MARKET = "MARKET", "시세"
+    BASIC_MATERIAL = "BASIC_MATERIAL", "기초 재료"
     PRODUCT = "PRODUCT", "물품"
     MATERIAL = "MATERIAL", "물품 재료"
 
