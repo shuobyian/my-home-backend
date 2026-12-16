@@ -4,6 +4,7 @@ from django.db import IntegrityError, transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.common.exceptions import BadRequest
+from apps.common.hangul import filter_by_name
 from apps.products.models import Material, Product
 from apps.products.serializers import ProductInputSerializer
 from apps.results.sync import begin_catalog_change, finish_catalog_change
@@ -14,7 +15,7 @@ DUPLICATE_PRODUCT_MESSAGE = "이미 추가된 물품입니다."
 def list_products(name=None):
     queryset = Product.objects.with_materials().order_by("id")
     if name:
-        queryset = queryset.filter(name__contains=name)
+        queryset = filter_by_name(queryset, "name", name)
     return queryset
 
 

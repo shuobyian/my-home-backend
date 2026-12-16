@@ -262,6 +262,13 @@ def test_product_name_search_is_literal(client, catalog):
     assert client.get("/product", {"name": "_"}).json()["content"] == []
 
 
+def test_product_name_search_matches_choseong(client, catalog):
+    for query, expected in [("ㅍㅈ", ["판자"]), ("판ㅈ", ["판자"]), ("ㅅㅌ", ["식탁"])]:
+        names = [product["name"] for product in client.get("/product", {"name": query}).json()["content"]]
+        assert names == expected
+    assert client.get("/product", {"name": "ㅈㅍ"}).json()["content"] == []
+
+
 # djangorestframework==3.16.1 한국어 번역에 묶인 문구다.
 # 버전을 올릴 때 깨지면 회귀로 보고, 테스트를 고쳐 맞추지 않는다.
 def test_method_not_allowed(client, db):
