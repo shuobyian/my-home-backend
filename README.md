@@ -27,6 +27,7 @@ apps/experiences/       레벨 경험치(experience), 호두나무 계산 — /e
 apps/inventories/       회원별 보유 재료(기초 재료 개수) — /inventory
 apps/reports/           제보 게시판(report, report_change) — /report
   changes.py            바꿀 값의 대상(경험치·시세·물품·재료)마다 현재 값 읽기와 필드 검증
+apps/site_settings/     사이트 전체 설정(site_setting: 테마) — /site-setting
 apps/logs/              활동 로그(activity_log: 로그인·회원 정보·제보 이력) — /log
 tests/                  pytest
 ```
@@ -291,6 +292,8 @@ Django `migrate`로 새로 만든 DB에는 Nest(`synchronize: true`)를 붙이�
 | PATCH | `/report/<id>` | `{status?, answer?}` 제보 처리 (관리자) |
 | DELETE | `/report/<id>` | 삭제 (204, 쓴 사람은 접수 상태일 때만, 관리자는 언제든) |
 | GET | `/log?page&size&action&username&reportId` | 활동 로그(최근 것부터) `{totalElements, content: [{id, action, userId, username, reportId, detail, ip, userAgent, createdAt}]}` (`username`은 부분 일치) (관리자) |
+| GET | `/site-setting` | 사이트 전체 설정 `{theme: MYHOME\|MAPLESTORY}` (저장한 적이 없으면 `MYHOME`) |
+| PUT | `/site-setting` | `{theme}` 모든 방문자에게 보이는 테마 변경, 바뀐 설정 (관리자) |
 
 요청 본문은 JSON만 받는다. 에러 응답은 NestJS와 같은 형식이다: `{"statusCode": 400, "message": "...", "error": "Bad Request"}`
 
