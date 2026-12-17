@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.inventories",
     "apps.logs",
     "apps.reports",
+    "apps.site_settings",
 ]
 
 MIDDLEWARE = [

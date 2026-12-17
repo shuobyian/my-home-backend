@@ -13,6 +13,7 @@ urlpatterns = [
     path("", include("apps.inventories.urls")),
     path("", include("apps.logs.urls")),
     path("", include("apps.reports.urls")),
+    path("", include("apps.site_settings.urls")),
 ]
 
 handler400 = "apps.common.views.bad_request"
