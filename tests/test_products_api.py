@@ -35,6 +35,7 @@ def test_list_products_with_page_and_name(client, catalog):
         "craftingCurrency": "GOLD",
         "tool": "WOOD",
         "category": "NORMAL",
+        "craftable": True,
         "materials": [
             {
                 "id": catalog["판자"].materials.get().id,
@@ -510,3 +511,47 @@ def test_crafting_currency_defaults_to_gold_and_rejects_unknown(client, catalog)
     product_id = created.json()["id"]
     edited = client.put("/product", {"id": product_id, "craftingCurrency": "GEM", "materials": []}, format="json")
     assert edited.json()["craftingCurrency"] == "GEM"
+
+
+def test_craftable_defaults_to_true_and_can_be_set_on_create(client, wood):
+    created = client.post("/product", product_payload(), format="json")
+    assert created.json()["craftable"] is True
+
+    event = client.post("/product", product_payload("이벤트물품", category="EVENT", craftable=False), format="json")
+    assert event.status_code == 201
+    assert event.json()["craftable"] is False
+
+
+def test_patch_craftable_changes_only_the_flag(client, catalog):
+    product = catalog["판자"]
+    client.post("/result")
+    material_ids = list(product.materials.values_list("id", flat=True))
+    result_id = Result.objects.get(product=product).id
+
+    response = client.patch("/product/craftable", {"id": product.id, "craftable": False}, format="json")
+
+    assert response.status_code == 200
+    assert response.json()["craftable"] is False
+    product.refresh_from_db()
+    assert product.craftable is False
+    # 재료와 결과는 그대로 둔다
+    assert list(product.materials.values_list("id", flat=True)) == material_ids
+    assert Result.objects.get(product=product).id == result_id
+    listed = {item["name"]: item for item in client.get("/result").json()["content"]}
+    assert listed["판자"]["craftable"] is False
+
+    back = client.patch("/product/craftable/", {"id": product.id, "craftable": True}, format="json")
+    assert back.json()["craftable"] is True
+
+
+def test_patch_craftable_errors(client, catalog):
+    unknown = client.patch("/product/craftable", {"id": 999999, "craftable": False}, format="json")
+    assert unknown.status_code == 400
+
+    missing = client.patch("/product/craftable", {"id": catalog["판자"].id}, format="json")
+    assert missing.status_code == 400
+
+
+def test_patch_craftable_requires_admin(anon_client, catalog):
+    response = anon_client.patch("/product/craftable", {"id": catalog["판자"].id, "craftable": False}, format="json")
+    assert response.status_code in (401, 403)

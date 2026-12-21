@@ -40,6 +40,7 @@ def present_result(result, sheet: CostSheet | None = None, count=1):
         "level": product.level,
         "tool": product.tool,
         "category": product.category,
+        "craftable": product.craftable,
         "product": {
             "id": product.id,
             "name": product.name,
@@ -48,6 +49,7 @@ def present_result(result, sheet: CostSheet | None = None, count=1):
             "craftingCurrency": product.crafting_currency,
             "tool": product.tool,
             "category": product.category,
+            "craftable": product.craftable,
             "materials": [
                 {"name": material.name, "basic": material.basic, "count": normalize(material.count * count)}
                 for material in product.materials.all()

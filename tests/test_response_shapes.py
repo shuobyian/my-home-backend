@@ -11,7 +11,17 @@ from apps.basic_materials.models import BasicMaterial
 
 pytestmark = pytest.mark.django_db
 
-PRODUCT_KEYS = ["id", "name", "level", "craftingPrice", "craftingCurrency", "tool", "category", "materials"]
+PRODUCT_KEYS = [
+    "id",
+    "name",
+    "level",
+    "craftingPrice",
+    "craftingCurrency",
+    "tool",
+    "category",
+    "craftable",
+    "materials",
+]
 MATERIAL_KEYS = ["id", "product_id", "name", "basic", "count"]
 PAGE_KEYS = ["totalElements", "content"]
 ERROR_KEYS = ["statusCode", "message", "error"]
@@ -25,12 +35,23 @@ PRESENTED_KEYS = [
     "level",
     "tool",
     "category",
+    "craftable",
     "product",
     "craftingPrice",
     "craftingCurrency",
     "materials",
 ]
-PRESENTED_PRODUCT_KEYS = ["id", "name", "level", "craftingPrice", "craftingCurrency", "tool", "category", "materials"]
+PRESENTED_PRODUCT_KEYS = [
+    "id",
+    "name",
+    "level",
+    "craftingPrice",
+    "craftingCurrency",
+    "tool",
+    "category",
+    "craftable",
+    "materials",
+]
 CHECK_KEYS = ["summary", "products", "basicMaterials", "problems"]
 CHECK_SUMMARY_KEYS = ["products", "basicMaterials", "results", "errors", "warnings", "infos"]
 CHECK_PRODUCT_KEYS = ["id", "name", "status", "resultId"]

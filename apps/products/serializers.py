@@ -27,6 +27,7 @@ class ProductInputSerializer(serializers.Serializer):
     )
     tool = serializers.ChoiceField(choices=Tool.choices)
     category = serializers.ChoiceField(choices=Category.choices, default=Category.NORMAL)
+    craftable = serializers.BooleanField(default=True)
     materials = MaterialInputSerializer(many=True)
 
 
@@ -42,7 +43,15 @@ class ProductUpdateSerializer(serializers.Serializer):
     )
     tool = serializers.ChoiceField(choices=Tool.choices, required=False)
     category = serializers.ChoiceField(choices=Category.choices, required=False)
+    craftable = serializers.BooleanField(required=False)
     materials = MaterialInputSerializer(many=True)
+
+
+class ProductCraftableSerializer(serializers.Serializer):
+    """PATCH /product/craftable — 제작 가능 여부만 바꾼다. 재료·결과는 건드리지 않는다."""
+
+    id = Int32Field()
+    craftable = serializers.BooleanField()
 
 
 class ProductBulkCreateSerializer(serializers.Serializer):
@@ -78,4 +87,14 @@ class ProductSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "name", "level", "craftingPrice", "craftingCurrency", "tool", "category", "materials"]
+        fields = [
+            "id",
+            "name",
+            "level",
+            "craftingPrice",
+            "craftingCurrency",
+            "tool",
+            "category",
+            "craftable",
+            "materials",
+        ]

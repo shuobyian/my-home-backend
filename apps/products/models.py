@@ -51,6 +51,8 @@ class Product(models.Model):
     )
     tool = models.CharField(max_length=255, choices=Tool.choices)
     category = models.CharField(max_length=255, choices=Category.choices)
+    # 지금 게임에서 만들 수 있는지. 기간이 끝난 이벤트 물품을 관리자가 '제작 불가'로 바꾼다. 계산에는 쓰지 않는다
+    craftable = models.BooleanField(default=True, db_default=True)
 
     objects = ProductQuerySet.as_manager()
 

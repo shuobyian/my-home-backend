@@ -80,6 +80,7 @@ def fake_result(scenario, name):
         crafting_currency="GOLD",
         tool=meta["tool"],
         category=meta["category"],
+        craftable=True,
         materials=SimpleNamespace(all=lambda: materials),
     )
     return SimpleNamespace(id=1, created_at=None, updated_at=None, product=product)
