@@ -8,6 +8,7 @@ from apps.common.permissions import IsAdminOrReadOnly
 from apps.products import services
 from apps.products.serializers import (
     ProductBulkCreateSerializer,
+    ProductCraftableSerializer,
     ProductIdsSerializer,
     ProductInputSerializer,
     ProductSerializer,
@@ -42,6 +43,16 @@ class ProductView(APIView):
         deleted = services.delete_products(ids)
         # 기존 TypeORM DeleteResult 모양({raw, affected})을 요청한 id마다 (순서·중복 그대로) 돌려준다.
         return Response([{"raw": [], "affected": 1 if product_id in deleted else 0} for product_id in ids])
+
+
+class ProductCraftableView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def patch(self, request):
+        serializer = ProductCraftableSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        product = services.set_craftable(serializer.validated_data["id"], serializer.validated_data["craftable"])
+        return Response(ProductSerializer(product).data)
 
 
 class ProductBulkCreateView(APIView):

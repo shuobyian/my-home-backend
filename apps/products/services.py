@@ -82,6 +82,14 @@ def update_product(data):
     return Product.objects.with_materials().get(pk=product.pk)
 
 
+def set_craftable(product_id, craftable):
+    """제작 가능 여부만 바꾼다. 가격 계산과 상관없어 결과를 다시 계산하지 않는다."""
+    updated = Product.objects.filter(pk=product_id).update(craftable=craftable)
+    if not updated:
+        raise BadRequest("존재하지 않는 물품입니다.")
+    return Product.objects.with_materials().get(pk=product_id)
+
+
 @transaction.atomic
 def delete_products(ids):
     """ids 중 찾아서 삭제한 물품 id 집합을 돌려준다."""
